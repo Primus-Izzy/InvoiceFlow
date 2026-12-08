@@ -134,6 +134,38 @@
             font-size: 13px;
             margin-top: 8px;
         }
+
+        .note {
+            font-size: 11px;
+            color: #666;
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        .stack-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 4px 0;
+            font-size: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .stack-row:last-child {
+            border-bottom: none;
+        }
+
+        .group-title {
+            font-weight: bold;
+            font-size: 13px;
+            margin: 10px 0 4px 0;
+            color: #28a745;
+        }
+
+        .muted {
+            color: #666;
+            font-size: 12px;
+        }
     </style>
 </head>
 <body>
@@ -144,6 +176,50 @@
         </p>
     </div>
 
+    <!-- Currency and tax -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">🌍</span>
+            Currency &amp; Tax
+        </div>
+
+        <div class="form-group">
+            <label for="currencySelect">Document currency (used when a client has none):</label>
+            <select id="currencySelect">
+                <option value="">Loading currencies...</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="taxPresetSelect">Tax preset:</label>
+            <select id="taxPresetSelect">
+                <option value="none">No tax</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="taxLabelInput">Tax label shown on the invoice:</label>
+            <input type="text" id="taxLabelInput" placeholder="VAT, GST, TVA, Sales tax...">
+        </div>
+
+        <div class="form-group">
+            <label for="taxRateInput">Tax rate (%):</label>
+            <input type="number" id="taxRateInput" step="0.01" min="0" max="100" placeholder="e.g. 7.5">
+        </div>
+
+        <div class="form-group">
+            <label for="taxAppliesSelect">Apply tax:</label>
+            <select id="taxAppliesSelect">
+                <option value="invoice">Once, to the invoice total</option>
+                <option value="line">Per line, at each line's own rate</option>
+            </select>
+        </div>
+
+        <button class="btn" id="saveMoneyBtn">Save currency &amp; tax</button>
+        <div id="moneyResult"></div>
+        <div class="note" id="moneyNote"></div>
+    </div>
+
     <!-- Invoice Creation Form -->
     <div class="section">
         <div class="section-title">
@@ -152,19 +228,28 @@
         </div>
 
         <div class="form-group">
-            <label>Client:</label>
+            <label for="clientSelect">Client:</label>
             <select id="clientSelect">
                 <option value="">Loading clients...</option>
             </select>
         </div>
 
         <div class="form-group">
-            <label>Invoice Date:</label>
+            <label for="clientCurrencySelect">Invoice this client in:</label>
+            <select id="clientCurrencySelect">
+                <option value="">Document default</option>
+            </select>
+            <button class="btn btn-small" id="saveClientCurrencyBtn">Save client currency</button>
+            <div id="clientCurrencyResult"></div>
+        </div>
+
+        <div class="form-group">
+            <label for="invoiceDate">Invoice Date:</label>
             <input type="date" id="invoiceDate">
         </div>
 
         <div class="form-group">
-            <label>Due Date:</label>
+            <label for="dueDate">Due Date:</label>
             <input type="date" id="dueDate">
         </div>
 
@@ -177,13 +262,11 @@
         </div>
 
         <div class="total-display" id="totalDisplay">
-            <div>Subtotal: $0.00</div>
-            <div>Tax: $0.00</div>
-            <div><strong>Total: $0.00</strong></div>
+            <div class="muted">Add an item to see the total.</div>
         </div>
 
         <div class="form-group">
-            <label>Notes:</label>
+            <label for="invoiceNotes">Notes:</label>
             <textarea id="invoiceNotes" rows="3" placeholder="Additional notes..."></textarea>
         </div>
 
@@ -204,18 +287,309 @@
         </div>
     </div>
 
+    <!-- Payments -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">💵</span>
+            Record a payment
+        </div>
+
+        <div class="form-group">
+            <label for="paymentInvoiceSelect">Invoice:</label>
+            <select id="paymentInvoiceSelect">
+                <option value="">Select an invoice...</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="paymentAmount">Amount received:</label>
+            <input type="number" id="paymentAmount" step="0.00000001" min="0" placeholder="Part or all of the balance">
+        </div>
+
+        <div class="form-group">
+            <label for="paymentDate">Payment date:</label>
+            <input type="date" id="paymentDate">
+        </div>
+
+        <div class="form-group">
+            <label for="paymentMethod">Method:</label>
+            <input type="text" id="paymentMethod" placeholder="Transfer, cash, card...">
+        </div>
+
+        <div class="form-group">
+            <label for="paymentReference">Reference:</label>
+            <input type="text" id="paymentReference" placeholder="Bank or receipt reference">
+        </div>
+
+        <button class="btn" id="recordPaymentBtn">Record payment</button>
+        <div id="paymentResult"></div>
+        <div id="paymentHistory"></div>
+    </div>
+
+    <!-- Ageing -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">⏳</span>
+            Outstanding
+            <button class="btn btn-small" id="refreshAgeingBtn" style="margin-left: auto;">Refresh</button>
+        </div>
+
+        <div id="ageingContainer" class="loading">
+            Loading outstanding balances...
+        </div>
+
+        <div class="form-group" style="margin-top: 12px;">
+            <label for="convertTargetSelect">Also show outstanding converted to:</label>
+            <select id="convertTargetSelect">
+                <option value="">Loading currencies...</option>
+            </select>
+            <button class="btn btn-small" id="writeConversionBtn">Write conversion sheet</button>
+            <div id="conversionResult"></div>
+        </div>
+    </div>
+
+    <!-- Recurring invoices -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">🔁</span>
+            Recurring
+            <button class="btn btn-small" id="refreshRecurringBtn" style="margin-left: auto;">Refresh</button>
+        </div>
+
+        <div id="recurringContainer" class="loading">
+            Loading recurring definitions...
+        </div>
+
+        <button class="btn" id="generateRecurringBtn">Generate due invoices</button>
+        <div id="recurringResult"></div>
+    </div>
+
     <script>
+        function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
         let clients = [];
         let items = [];
         let invoiceItems = [];
+        let allInvoices = [];
+
+        // Currency and tax configuration, loaded from the server. Nothing is
+        // assumed before it arrives, so no figure is ever shown in a currency
+        // the document is not actually set to.
+        let currencies = [];
+        let documentCurrency = null;
+        let taxSettings = null;
 
         // Initialize the sidebar
         document.addEventListener('DOMContentLoaded', function() {
+            loadMoneySettings();
             loadClients();
             loadItems();
             loadInvoices();
+            loadAgeing();
+            loadRecurring();
             setDefaultDates();
+            wireControls();
         });
+
+        function wireControls() {
+            document.getElementById('saveMoneyBtn').addEventListener('click', saveMoneySettingsFromForm);
+            document.getElementById('saveClientCurrencyBtn').addEventListener('click', saveClientCurrency);
+            document.getElementById('clientSelect').addEventListener('change', onClientChanged);
+            document.getElementById('taxPresetSelect').addEventListener('change', onTaxPresetChanged);
+            document.getElementById('recordPaymentBtn').addEventListener('click', submitPayment);
+            document.getElementById('paymentInvoiceSelect').addEventListener('change', loadPaymentHistory);
+            document.getElementById('refreshAgeingBtn').addEventListener('click', loadAgeing);
+            document.getElementById('writeConversionBtn').addEventListener('click', writeConversion);
+            document.getElementById('refreshRecurringBtn').addEventListener('click', loadRecurring);
+            document.getElementById('generateRecurringBtn').addEventListener('click', generateRecurring);
+        }
+
+        function findCurrency(code) {
+            const wanted = String(code || '').toUpperCase();
+            for (let i = 0; i < currencies.length; i++) {
+                if (currencies[i].code === wanted) return currencies[i];
+            }
+            return null;
+        }
+
+        // The currency an invoice being built would be issued in: the selected
+        // client's, falling back to the document's.
+        function activeCurrency() {
+            const clientId = document.getElementById('clientSelect').value;
+            const client = clients.filter(function(c) { return c['Client ID'] === clientId; })[0];
+            if (client) {
+                const clientCurrency = findCurrency(client['Currency']);
+                if (clientCurrency) return clientCurrency;
+            }
+            return documentCurrency;
+        }
+
+        function money(amount, currency) {
+            const c = currency || documentCurrency;
+            const value = Number(amount);
+            if (!c || !isFinite(value)) return '-';
+            const parts = value.toFixed(c.decimals).split('.');
+            parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            return c.symbol + parts.join('.');
+        }
+
+        function loadMoneySettings() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result || !result.success) {
+                        showError((result && result.error) || 'Currency settings could not be read.');
+                        return;
+                    }
+                    currencies = result.currencies || [];
+                    documentCurrency = result.currency;
+                    taxSettings = result.tax;
+                    populateCurrencySelects();
+                    populateTaxForm(result.taxPresets || []);
+                    document.getElementById('moneyNote').textContent = result.rateNote || '';
+                    calculateTotals();
+                })
+                .withFailureHandler(showError)
+                .getMoneySettings();
+        }
+
+        function populateCurrencySelects() {
+            const docSelect = document.getElementById('currencySelect');
+            const clientSelect = document.getElementById('clientCurrencySelect');
+            const convertSelect = document.getElementById('convertTargetSelect');
+            let docHtml = '';
+            let clientHtml = '<option value="">Document default</option>';
+
+            currencies.forEach(function(c) {
+                const label = escapeHtml(c.code + ' — ' + c.name + (c.type === 'crypto' ? ' (crypto)' : ''));
+                docHtml += '<option value="' + escapeHtml(c.code) + '">' + label + '</option>';
+                clientHtml += '<option value="' + escapeHtml(c.code) + '">' + label + '</option>';
+            });
+
+            docSelect.innerHTML = docHtml;
+            clientSelect.innerHTML = clientHtml;
+            convertSelect.innerHTML = docHtml;
+            if (documentCurrency) {
+                docSelect.value = documentCurrency.code;
+                convertSelect.value = documentCurrency.code;
+            }
+        }
+
+        // Writes the outstanding totals plus a live GOOGLEFINANCE conversion into
+        // a sheet. The rates are evaluated by Sheets itself and lag the market.
+        function writeConversion() {
+            const target = document.getElementById('convertTargetSelect').value;
+            if (!target) {
+                showError('Choose the currency to convert into.');
+                return;
+            }
+
+            document.getElementById('conversionResult').innerHTML =
+                '<div class="loading">Writing conversion sheet...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    document.getElementById('conversionResult').innerHTML = '';
+                    if (!result || !result.success) {
+                        showError((result && result.error) || 'The conversion sheet was not written.');
+                        return;
+                    }
+                    showSuccess('conversionResult', result.message);
+                })
+                .withFailureHandler(showError)
+                .writeOutstandingConversion(target);
+        }
+
+        function populateTaxForm(presets) {
+            const select = document.getElementById('taxPresetSelect');
+            let html = '';
+            presets.forEach(function(p) {
+                const rateText = p.needsRate ? 'rate you set' : String(p.rate) + '%';
+                html += '<option value="' + escapeHtml(p.id) + '">' +
+                    escapeHtml(p.region + ' — ' + p.label + ' (' + rateText + ')') + '</option>';
+            });
+            select.innerHTML = html;
+
+            if (taxSettings) {
+                select.value = taxSettings.presetId;
+                document.getElementById('taxLabelInput').value = taxSettings.enabled ? taxSettings.label : '';
+                document.getElementById('taxRateInput').value = taxSettings.enabled ? taxSettings.rate : '';
+                document.getElementById('taxAppliesSelect').value = taxSettings.appliesTo;
+            }
+        }
+
+        function onTaxPresetChanged() {
+            const presetId = document.getElementById('taxPresetSelect').value;
+            const option = document.getElementById('taxPresetSelect').selectedOptions[0];
+            const text = option ? option.textContent : '';
+            const labelInput = document.getElementById('taxLabelInput');
+            const rateInput = document.getElementById('taxRateInput');
+
+            if (presetId === 'none') {
+                labelInput.value = '';
+                rateInput.value = '';
+                return;
+            }
+
+            // Fill the label and rate from the preset's own description rather
+            // than guessing: "Nigeria — VAT (7.5%)".
+            const labelMatch = /—\s*([^(]+)\(/.exec(text);
+            if (labelMatch) labelInput.value = labelMatch[1].trim();
+            const rateMatch = /\(([\d.]+)%\)/.exec(text);
+            rateInput.value = rateMatch ? rateMatch[1] : '';
+        }
+
+        function saveMoneySettingsFromForm() {
+            const payload = {
+                currencyCode: document.getElementById('currencySelect').value,
+                taxPresetId: document.getElementById('taxPresetSelect').value,
+                taxLabel: document.getElementById('taxLabelInput').value,
+                taxRate: document.getElementById('taxRateInput').value,
+                taxAppliesTo: document.getElementById('taxAppliesSelect').value
+            };
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result || !result.success) {
+                        showError((result && result.error) || 'Settings were not saved.');
+                        return;
+                    }
+                    documentCurrency = result.currency;
+                    taxSettings = result.tax;
+                    showSuccess('moneyResult', result.message);
+                    calculateTotals();
+                    loadAgeing();
+                })
+                .withFailureHandler(showError)
+                .saveMoneySettings(payload);
+        }
+
+        function onClientChanged() {
+            const clientId = document.getElementById('clientSelect').value;
+            const client = clients.filter(function(c) { return c['Client ID'] === clientId; })[0];
+            const select = document.getElementById('clientCurrencySelect');
+            select.value = client && findCurrency(client['Currency']) ? String(client['Currency']).toUpperCase() : '';
+            calculateTotals();
+        }
+
+        function saveClientCurrency() {
+            const clientId = document.getElementById('clientSelect').value;
+            if (!clientId) {
+                showError('Select a client first.');
+                return;
+            }
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result || !result.success) {
+                        showError((result && result.error) || 'The client currency was not saved.');
+                        return;
+                    }
+                    showSuccess('clientCurrencyResult', result.message);
+                    loadClients();
+                })
+                .withFailureHandler(showError)
+                .setClientCurrency(clientId, document.getElementById('clientCurrencySelect').value);
+        }
 
         function setDefaultDates() {
             const today = new Date();
@@ -224,6 +598,7 @@
 
             document.getElementById('invoiceDate').value = today.toISOString().split('T')[0];
             document.getElementById('dueDate').value = dueDate.toISOString().split('T')[0];
+            document.getElementById('paymentDate').value = today.toISOString().split('T')[0];
         }
 
         function loadClients() {
@@ -245,9 +620,13 @@
             select.innerHTML = '<option value="">Select a client...</option>';
 
             clients.forEach(client => {
-                const option = new Option(client['Company Name'], client['Client ID']);
+                const currency = findCurrency(client['Currency']);
+                const suffix = currency ? ' (' + currency.code + ')' : '';
+                const option = new Option(String(client['Company Name']) + suffix, client['Client ID']);
                 select.add(option);
             });
+
+            onClientChanged();
         }
 
         function loadItems() {
@@ -271,13 +650,13 @@
             itemDiv.className = 'invoice-item';
             itemDiv.innerHTML = `
                 <div class="item-row">
-                    <select onchange="updateItemDetails(${itemIndex})">
+                    <select aria-label="Item" onchange="updateItemDetails(${itemIndex})">
                         <option value="">Select item...</option>
-                        ${items.map(item => `<option value="${item['Item ID']}">${item['Item Name']}</option>`).join('')}
+                        ${items.map(item => `<option value="${escapeHtml(item['Item ID'])}">${escapeHtml(item['Item Name'])}</option>`).join('')}
                     </select>
-                    <input type="number" placeholder="Qty" min="1" value="1" onchange="calculateTotals()">
-                    <input type="number" placeholder="Unit Price" step="0.01" onchange="calculateTotals()">
-                    <input type="number" placeholder="Tax %" step="0.01" value="0" onchange="calculateTotals()">
+                    <input type="number" aria-label="Quantity" placeholder="Qty" min="1" value="1" onchange="calculateTotals()">
+                    <input type="number" aria-label="Unit price" placeholder="Unit Price" step="0.01" onchange="calculateTotals()">
+                    <input type="number" aria-label="Tax percent for this line" placeholder="Tax %" step="0.01" value="0" onchange="calculateTotals()">
                 </div>
                 <button class="btn btn-small" onclick="removeItem(${itemIndex})">Remove</button>
             `;
@@ -331,12 +710,32 @@
                 }
             });
 
+            const currency = activeCurrency();
+            if (!currency) {
+                document.getElementById('totalDisplay').innerHTML =
+                    '<div class="muted">Currency settings have not loaded yet.</div>';
+                return;
+            }
+
+            // Tax follows the document configuration: none, once on the total,
+            // or per line at each line's own rate.
+            if (!taxSettings || !taxSettings.enabled) {
+                totalTax = 0;
+            } else if (taxSettings.appliesTo !== 'line') {
+                totalTax = subtotal * (Number(taxSettings.rate) / 100);
+            }
+
             const total = subtotal + totalTax;
+            const taxCaption = (!taxSettings || !taxSettings.enabled)
+                ? 'No tax'
+                : taxSettings.label + ' ' + taxSettings.rate + '% (' +
+                  (taxSettings.appliesTo === 'line' ? 'per line' : 'on the total') + ')';
 
             document.getElementById('totalDisplay').innerHTML = `
-                <div>Subtotal: $${subtotal.toFixed(2)}</div>
-                <div>Tax: $${totalTax.toFixed(2)}</div>
-                <div><strong>Total: $${total.toFixed(2)}</strong></div>
+                <div>Subtotal: ${escapeHtml(money(subtotal, currency))}</div>
+                <div>${escapeHtml(taxCaption)}: ${escapeHtml(money(totalTax, currency))}</div>
+                <div><strong>Total: ${escapeHtml(money(total, currency))}</strong></div>
+                <div class="muted">Issued in ${escapeHtml(currency.code)} — ${escapeHtml(currency.name)}</div>
             `;
         }
 
@@ -395,13 +794,32 @@
             google.script.run
                 .withSuccessHandler(function(result) {
                     if (result.success) {
-                        displayInvoices(result.invoices);
+                        allInvoices = result.invoices || [];
+                        displayInvoices(allInvoices);
+                        populatePaymentInvoiceSelect();
                     } else {
                         showError(result.error);
                     }
                 })
                 .withFailureHandler(showError)
                 .getInvoices();
+        }
+
+        function populatePaymentInvoiceSelect() {
+            const select = document.getElementById('paymentInvoiceSelect');
+            const previous = select.value;
+            let html = '<option value="">Select an invoice...</option>';
+
+            allInvoices.forEach(function(invoice) {
+                const balance = Number(invoice['Balance']);
+                if (!isFinite(balance) || balance <= 0) return;
+                const currency = findCurrency(invoice['Currency']);
+                const label = String(invoice['Invoice ID']) + ' — ' + money(balance, currency) + ' outstanding';
+                html += '<option value="' + escapeHtml(invoice['Invoice ID']) + '">' + escapeHtml(label) + '</option>';
+            });
+
+            select.innerHTML = html;
+            select.value = previous;
         }
 
         function displayInvoices(invoices) {
@@ -413,33 +831,57 @@
             }
 
             let html = '';
-            invoices.slice(0, 10).forEach(invoice => {
+            const displayedInvoices = invoices.slice(0, 10);
+            displayedInvoices.forEach((invoice, index) => {
                 const statusColor = invoice.Status === 'Paid' ? '#28a745' :
+                                  invoice.Status === 'Partly Paid' ? '#fd7e14' :
                                   invoice.Status === 'Sent' ? '#ffc107' : '#6c757d';
+                const currency = findCurrency(invoice['Currency']);
+                const balance = Number(invoice['Balance']);
+                const balanceLine = isFinite(balance) && balance > 0
+                    ? escapeHtml(money(balance, currency)) + ' outstanding'
+                    : 'Nothing outstanding';
 
                 html += `
                     <div class="invoice-item">
                         <div style="display: flex; justify-content: space-between; align-items: center;">
                             <div>
-                                <strong>${invoice['Invoice ID']}</strong><br>
-                                <small>Client: ${invoice['Client ID']}</small>
+                                <strong>${escapeHtml(invoice['Invoice ID'])}</strong><br>
+                                <small>Client: ${escapeHtml(invoice['Client ID'])}</small>
                             </div>
                             <div style="text-align: right;">
-                                <div style="color: ${statusColor}; font-weight: bold;">${invoice.Status}</div>
-                                <div>$${parseFloat(invoice['Total Amount']).toFixed(2)}</div>
+                                <div style="color: ${statusColor}; font-weight: bold;">${escapeHtml(invoice.Status)}</div>
+                                <div>${escapeHtml(money(invoice['Total Amount'], currency))}</div>
+                                <div class="muted">${escapeHtml(currency ? currency.code : String(invoice['Currency'] || ''))}</div>
                             </div>
                         </div>
+                        <div class="muted" style="margin-top: 4px;">${balanceLine}</div>
                         <div style="margin-top: 8px;">
-                            <button class="btn btn-small" onclick="generatePDF('${invoice['Invoice ID']}')">PDF</button>
-                            <button class="btn btn-small" onclick="emailInvoice('${invoice['Invoice ID']}')">Email</button>
+                            <button class="btn btn-small invoice-action-btn" data-invoice-index="${index}" data-action="generatePDF">PDF</button>
+                            <button class="btn btn-small invoice-action-btn" data-invoice-index="${index}" data-action="emailInvoice">Email</button>
                             ${invoice.Status !== 'Paid' ?
-                              `<button class="btn btn-small" onclick="markPaid('${invoice['Invoice ID']}')">Mark Paid</button>` : ''}
+                              `<button class="btn btn-small invoice-action-btn" data-invoice-index="${index}" data-action="markPaid">Settle in full</button>` : ''}
                         </div>
                     </div>
                 `;
             });
 
             container.innerHTML = html;
+
+            const invoiceActions = {
+                generatePDF: generatePDF,
+                emailInvoice: emailInvoice,
+                markPaid: markPaid
+            };
+            container.querySelectorAll('.invoice-action-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const invoice = displayedInvoices[parseInt(this.getAttribute('data-invoice-index'), 10)];
+                    const action = invoiceActions[this.getAttribute('data-action')];
+                    if (invoice && action) {
+                        action(invoice['Invoice ID']);
+                    }
+                });
+            });
         }
 
         function generatePDF(invoiceId) {
@@ -472,18 +914,246 @@
             }
         }
 
+        // Settling records a real payment for the outstanding amount rather than
+        // only changing the status word, so Paid Amount and Balance stay true.
         function markPaid(invoiceId) {
             google.script.run
                 .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        showSuccess('invoicesContainer', `Invoice ${invoiceId} marked as paid`);
+                    if (result && result.success) {
+                        showSuccess('invoicesContainer', result.message);
                         loadInvoices();
+                        loadAgeing();
                     } else {
-                        showError(result.error);
+                        showError((result && result.error) || 'The invoice was not settled.');
                     }
                 })
                 .withFailureHandler(showError)
-                .updateInvoiceStatus(invoiceId, 'Paid');
+                .recordFullPayment(invoiceId, 'Marked paid in full', '');
+        }
+
+        function submitPayment() {
+            const invoiceId = document.getElementById('paymentInvoiceSelect').value;
+            if (!invoiceId) {
+                showError('Choose the invoice this payment belongs to.');
+                return;
+            }
+
+            const payload = {
+                invoiceId: invoiceId,
+                amount: document.getElementById('paymentAmount').value,
+                date: document.getElementById('paymentDate').value,
+                method: document.getElementById('paymentMethod').value,
+                reference: document.getElementById('paymentReference').value
+            };
+
+            document.getElementById('paymentResult').innerHTML = '<div class="loading">Recording payment...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    document.getElementById('paymentResult').innerHTML = '';
+                    if (!result || !result.success) {
+                        showError((result && result.error) || 'The payment was not recorded.');
+                        return;
+                    }
+                    showSuccess('paymentResult', result.message);
+                    document.getElementById('paymentAmount').value = '';
+                    document.getElementById('paymentReference').value = '';
+                    loadInvoices();
+                    loadAgeing();
+                    loadPaymentHistory();
+                })
+                .withFailureHandler(showError)
+                .recordPayment(payload);
+        }
+
+        function loadPaymentHistory() {
+            const invoiceId = document.getElementById('paymentInvoiceSelect').value;
+            const container = document.getElementById('paymentHistory');
+
+            if (!invoiceId) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = '<div class="loading">Loading payments...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result || !result.success) {
+                        container.innerHTML = '<div class="error">' +
+                            escapeHtml((result && result.error) || 'Payments could not be read.') + '</div>';
+                        return;
+                    }
+                    renderPaymentHistory(result);
+                })
+                .withFailureHandler(showError)
+                .getInvoicePayments(invoiceId);
+        }
+
+        function renderPaymentHistory(data) {
+            const container = document.getElementById('paymentHistory');
+            let html = `
+                <div class="group-title">Invoice ${escapeHtml(data.invoiceId)} (${escapeHtml(data.currencyCode)})</div>
+                <div class="stack-row"><span>Invoice total</span><span>${escapeHtml(data.totalText)}</span></div>
+                <div class="stack-row"><span>Received</span><span>${escapeHtml(data.paidText)}</span></div>
+                <div class="stack-row"><span><strong>Outstanding</strong></span><span><strong>${escapeHtml(data.outstandingText)}</strong></span></div>
+            `;
+
+            if (!data.payments || data.payments.length === 0) {
+                html += '<div class="muted" style="margin-top:8px;">No payments recorded against this invoice.</div>';
+            } else {
+                html += '<div class="group-title">Payments</div>';
+                data.payments.forEach(function(p) {
+                    const detail = [p.method, p.reference].filter(function(x) { return x; }).join(' · ');
+                    html += `
+                        <div class="stack-row">
+                            <span>${escapeHtml(p.date)}<br><span class="muted">${escapeHtml(detail)}</span></span>
+                            <span>${escapeHtml(p.amountText)}</span>
+                        </div>
+                    `;
+                });
+            }
+
+            container.innerHTML = html;
+        }
+
+        function loadAgeing() {
+            const container = document.getElementById('ageingContainer');
+            container.innerHTML = '<div class="loading">Loading outstanding balances...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result || !result.success) {
+                        container.innerHTML = '<div class="error">' +
+                            escapeHtml((result && result.error) || 'Ageing could not be calculated.') + '</div>';
+                        return;
+                    }
+                    renderAgeing(result);
+                })
+                .withFailureHandler(showError)
+                .getAgeingReport();
+        }
+
+        function renderAgeing(report) {
+            const container = document.getElementById('ageingContainer');
+            const groups = report.currencies || [];
+
+            if (groups.length === 0) {
+                container.innerHTML = '<div class="muted">' + escapeHtml(report.message || 'Nothing outstanding.') + '</div>';
+                return;
+            }
+
+            let html = '';
+            groups.forEach(function(group) {
+                html += `
+                    <div class="group-title">${escapeHtml(group.currencyCode)} — ${escapeHtml(group.outstandingText)} across ${escapeHtml(String(group.invoiceCount))} invoice(s)</div>
+                `;
+                (group.buckets || []).forEach(function(bucket) {
+                    html += `
+                        <div class="stack-row">
+                            <span>${escapeHtml(bucket.name)} <span class="muted">(${escapeHtml(String(bucket.count))})</span></span>
+                            <span>${escapeHtml(bucket.amountText)}</span>
+                        </div>
+                    `;
+                });
+            });
+
+            html += '<div class="note">' + escapeHtml(report.message || '') + '</div>';
+
+            if (report.undatedInvoices && report.undatedInvoices.length > 0) {
+                html += '<div class="note">' + escapeHtml(String(report.undatedInvoices.length)) +
+                    ' invoice(s) have no readable due date and could not be aged.</div>';
+            }
+
+            container.innerHTML = html;
+        }
+
+        function loadRecurring() {
+            const container = document.getElementById('recurringContainer');
+            container.innerHTML = '<div class="loading">Loading recurring definitions...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result || !result.success) {
+                        container.innerHTML = '<div class="error">' +
+                            escapeHtml((result && result.error) || 'Recurring definitions could not be read.') + '</div>';
+                        return;
+                    }
+                    renderRecurring(result);
+                })
+                .withFailureHandler(showError)
+                .getRecurringDefinitions();
+        }
+
+        function renderRecurring(result) {
+            const container = document.getElementById('recurringContainer');
+            const definitions = result.definitions || [];
+
+            if (definitions.length === 0) {
+                container.innerHTML = '<div class="muted">' +
+                    escapeHtml(result.message || 'No recurring invoices are defined yet.') + '</div>' +
+                    '<div class="note">' + escapeHtml(result.lineFormat || '') + '</div>';
+                return;
+            }
+
+            let html = '';
+            definitions.forEach(function(def) {
+                html += `
+                    <div class="stack-row">
+                        <span><strong>${escapeHtml(def.recurringId)}</strong><br>
+                            <span class="muted">${escapeHtml(def.clientId)} · ${escapeHtml(def.frequency)}</span></span>
+                        <span>next ${escapeHtml(def.nextIssueDate)}<br>
+                            <span class="muted">${escapeHtml(def.active === 'Yes' ? 'active' : 'paused')}</span></span>
+                    </div>
+                `;
+            });
+
+            html += '<div class="note">' + escapeHtml(result.lineFormat || '') + '</div>';
+            container.innerHTML = html;
+        }
+
+        function generateRecurring() {
+            const container = document.getElementById('recurringResult');
+            container.innerHTML = '<div class="loading">Generating due invoices...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (!result || !result.success) {
+                        container.innerHTML = '<div class="error">' +
+                            escapeHtml((result && result.error) || 'Nothing was generated.') + '</div>';
+                        return;
+                    }
+                    renderRecurringRun(result);
+                    loadInvoices();
+                    loadAgeing();
+                    loadRecurring();
+                })
+                .withFailureHandler(showError)
+                .generateRecurringInvoices();
+        }
+
+        function renderRecurringRun(result) {
+            const container = document.getElementById('recurringResult');
+            let html = '<div class="group-title">' + escapeHtml(result.message || '') + '</div>';
+
+            (result.created || []).forEach(function(item) {
+                html += `
+                    <div class="stack-row">
+                        <span>${escapeHtml(item.invoiceId)} <span class="muted">${escapeHtml(item.recurringId)}</span></span>
+                        <span>${escapeHtml(item.invoiceDate)} <span class="muted">${escapeHtml(item.currency)}</span></span>
+                    </div>
+                `;
+            });
+
+            (result.skipped || []).forEach(function(line) {
+                html += '<div class="note">Skipped — ' + escapeHtml(line) + '</div>';
+            });
+
+            (result.problems || []).forEach(function(line) {
+                html += '<div class="error">Not generated — ' + escapeHtml(line) + '</div>';
+            });
+
+            container.innerHTML = html;
         }
 
         function showSuccess(elementId, message) {
