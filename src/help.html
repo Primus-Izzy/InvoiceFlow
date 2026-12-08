@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('styles'); ?>
+</head>
+<body class="help">
+  <h3 style="margin-top: 0;">Getting started</h3>
+  <ol>
+    <li><b>Extensions &gt; InvoiceFlow &gt; Setup Sheets</b> creates the <i>Clients</i>, <i>Items</i>, <i>Invoices</i>, <i>Payments</i> and <i>Recurring Invoices</i> sheets. The example rows are marked "example"; replace them with your own. Existing sheets are never erased.</li>
+    <li><b>Invoice Settings</b>: enter your business name, address, email, tax ID, invoice number prefix and payment instructions. They are printed on every invoice.</li>
+    <li>In the sidebar, open <b>Currency &amp; tax</b> to choose the document currency and the tax (a preset such as VAT or GST, or your own label and rate). The default is no tax.</li>
+    <li>Add your clients to the <i>Clients</i> sheet. Every client needs a <b>Client ID</b> (e.g. CLT003). Payment Terms such as "Net 15" set the due date; the Currency column sets the currency the client is invoiced in (empty = the document currency).</li>
+    <li>Add your products and services to the <i>Items</i> sheet with a <b>Unit Price</b>. Set Active to No to hide an item.</li>
+  </ol>
+
+  <h3>Creating an invoice</h3>
+  <ol>
+    <li>Open the sidebar with <b>Open InvoiceFlow</b>, or click a client's row in the Clients sheet and choose <b>Quick Invoice for Selected Client</b>.</li>
+    <li>Choose the client, check the invoice and due dates, add items and adjust quantities and unit prices.</li>
+    <li>Click <b>Create invoice</b>. It gets the next invoice number and is saved as a Draft in the <i>Invoices</i> sheet, with its lines stored in the Line Items column.</li>
+  </ol>
+
+  <h3>Sending and tracking</h3>
+  <ul>
+    <li><b>PDF</b> saves the invoice as a PDF in the "InvoiceFlow Invoices" folder of your Google Drive (a new PDF replaces the earlier one of that invoice).</li>
+    <li><b>Email</b> sends the invoice PDF as an attachment from your Google account to the client's email (you can change the address and the message). A Draft invoice becomes Sent.</li>
+    <li><b>Settle in full</b> or <b>Record a payment</b> add a row to the <i>Payments</i> sheet. Paid Amount, Balance and Status (Partly Paid, Paid) are recalculated from the payment rows.</li>
+    <li><b>Outstanding</b> (and <b>Ageing Summary</b> in the menu) groups what is owed by how many days it is past due, separately for each currency. Currencies are never added together.</li>
+    <li><b>Recurring invoices</b>: add a row to the <i>Recurring Invoices</i> sheet (client, frequency, start date, one line per item as "Description | Quantity | Unit price | Tax %"), then use <b>Generate Due Recurring Invoices</b>. Running it twice never creates the same invoice twice.</li>
+  </ul>
+
+  <h3>How totals are calculated</h3>
+  <ul>
+    <li>Each line is quantity x unit price, rounded to the currency's smallest unit (for example the cent).</li>
+    <li>Tax is calculated for each tax rate on the total of the lines with that rate and rounded once per rate: one rate for the whole invoice, or each line's own rate (the item's Tax Rate in the Items sheet, else the document rate) when the tax is set to "per line".</li>
+    <li>Total = subtotal + tax.</li>
+  </ul>
+
+  <div class="footer-buttons" style="margin-top: 16px;">
+    <button type="button" class="btn" onclick="google.script.host.close()">Close</button>
+  </div>
+</body>
+</html>

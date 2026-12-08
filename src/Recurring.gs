@@ -29,30 +29,26 @@ const RECURRING_LINE_FORMAT =
   'One item per line: Description | Quantity | Unit Price | Tax % (tax optional)';
 
 /**
- * Creates the recurring-definition sheet. Called from setupDataSheets, which has
- * already taken the user's confirmation.
+ * Formats the Recurring Invoices sheet (headers and the sheet itself are created by Setup Sheets,
+ * which never clears an existing sheet).
  */
-function setupRecurringSheet(spreadsheet) {
-  let sheet = spreadsheet.getSheetByName(CONFIG.RECURRING_SHEET_NAME);
-  if (sheet) {
-    sheet.clear();
-  } else {
-    sheet = spreadsheet.insertSheet(CONFIG.RECURRING_SHEET_NAME);
-  }
-
-  sheet.getRange(1, 1, 1, RECURRING_HEADERS.length).setValues([RECURRING_HEADERS]);
-  sheet.getRange(1, 1, 1, RECURRING_HEADERS.length).setFontWeight('bold');
-  sheet.setFrozenRows(1);
-
-  const note = sheet.getRange(1, headerIndex_(RECURRING_HEADERS, 'Line Items') + 1);
-  note.setNote(RECURRING_LINE_FORMAT);
+function setupRecurringSheet(sheet) {
+  const rows = Math.max(sheet.getMaxRows() - 1, 1);
+  sheet.getRange(1, headerIndex_(RECURRING_HEADERS, 'Line Items') + 1).setNote(RECURRING_LINE_FORMAT);
+  ['Start Date', 'End Date', 'Next Issue Date'].forEach(name => {
+    sheet.getRange(2, headerIndex_(RECURRING_HEADERS, name) + 1, rows, 1).setNumberFormat('yyyy-mm-dd');
+  });
+  sheet.getRange(1, headerIndex_(RECURRING_HEADERS, 'Next Issue Date') + 1)
+    .setNote('The date the next invoice is issued. Leave empty to start at the Start Date.');
+  sheet.getRange(1, headerIndex_(RECURRING_HEADERS, 'Due In (days)') + 1)
+    .setNote('Days from the issue date to the due date. Leave empty to use the client\'s payment terms.');
 
   const frequencyRule = SpreadsheetApp.newDataValidation()
     .requireValueInList(RECURRING_FREQUENCIES, true)
     .setAllowInvalid(false)
     .setHelpText('How often this invoice is issued.')
     .build();
-  sheet.getRange(2, headerIndex_(RECURRING_HEADERS, 'Frequency') + 1, 200, 1)
+  sheet.getRange(2, headerIndex_(RECURRING_HEADERS, 'Frequency') + 1, rows, 1)
     .setDataValidation(frequencyRule);
 
   const activeRule = SpreadsheetApp.newDataValidation()
@@ -60,10 +56,8 @@ function setupRecurringSheet(spreadsheet) {
     .setAllowInvalid(false)
     .setHelpText('Only rows set to Yes are generated.')
     .build();
-  sheet.getRange(2, headerIndex_(RECURRING_HEADERS, 'Active') + 1, 200, 1)
+  sheet.getRange(2, headerIndex_(RECURRING_HEADERS, 'Active') + 1, rows, 1)
     .setDataValidation(activeRule);
-
-  sheet.autoResizeColumns(1, RECURRING_HEADERS.length);
 }
 
 /**
@@ -102,13 +96,13 @@ function getRecurringDefinitions() {
       const row = rows[i];
       const id = cols.id === -1 ? '' : String(row[cols.id] || '');
       if (!id) continue;
-      const next = cols.next === -1 ? null : dateOnly_(row[cols.next]);
+      const next = cols.next === -1 ? '' : toDateKey_(row[cols.next]);
       definitions.push({
         recurringId: id,
         clientId: cols.client === -1 ? '' : String(row[cols.client] || ''),
         description: cols.description === -1 ? '' : String(row[cols.description] || ''),
         frequency: cols.frequency === -1 ? '' : String(row[cols.frequency] || ''),
-        nextIssueDate: next ? formatInvoiceDate_(next) : 'not set',
+        nextIssueDate: next || 'not set',
         active: cols.active === -1 ? '' : String(row[cols.active] || ''),
         lastInvoiceId: cols.lastInvoice === -1 ? '' : String(row[cols.lastInvoice] || '')
       });
@@ -155,6 +149,9 @@ function parseRecurringLineItems_(text) {
         error: 'line ' + (i + 1) + ' is not in the form "' + RECURRING_LINE_FORMAT + '"'
       };
     }
+    if (!parts[0]) {
+      return { success: false, error: 'line ' + (i + 1) + ' has no description' };
+    }
     const quantity = Number(parts[1]);
     const unitPrice = Number(parts[2]);
     if (!isFinite(quantity) || !isFinite(unitPrice)) {
@@ -183,48 +180,34 @@ function parseRecurringLineItems_(text) {
 }
 
 /**
- * Adds whole months, keeping the schedule anchored to the original day of the
- * month and clamping when that day does not exist (31 January to 28 February).
+ * Adds whole months to a 'yyyy-MM-dd' day, keeping the schedule anchored to the original day of
+ * the month and clamping when that day does not exist (31 January to 28 February).
  */
-function addMonthsAnchored_(date, months, anchorDay) {
-  const year = date.getFullYear();
-  const month = date.getMonth() + months;
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  return new Date(year, month, Math.min(anchorDay, lastDay));
+function addMonthsAnchored_(key, months, anchorDay) {
+  const parts = key.split('-').map(Number);
+  const month = parts[1] - 1 + months;
+  const lastDay = new Date(Date.UTC(parts[0], month + 1, 0)).getUTCDate();
+  return Utilities.formatDate(new Date(Date.UTC(parts[0], month, Math.min(anchorDay, lastDay))), 'UTC', 'yyyy-MM-dd');
 }
 
 /**
- * The next issue date after `date` for a frequency.
+ * The next issue day after `key` ('yyyy-MM-dd') for a frequency, or null for an unknown frequency.
  */
-function advanceSchedule_(date, frequency, anchorDay) {
-  const next = new Date(date.getTime());
+function advanceSchedule_(key, frequency, anchorDay) {
   switch (frequency) {
     case 'Weekly':
-      next.setDate(next.getDate() + 7);
-      return next;
+      return addDaysToKey_(key, 7);
     case 'Fortnightly':
-      next.setDate(next.getDate() + 14);
-      return next;
+      return addDaysToKey_(key, 14);
     case 'Monthly':
-      return addMonthsAnchored_(date, 1, anchorDay);
+      return addMonthsAnchored_(key, 1, anchorDay);
     case 'Quarterly':
-      return addMonthsAnchored_(date, 3, anchorDay);
+      return addMonthsAnchored_(key, 3, anchorDay);
     case 'Yearly':
-      return addMonthsAnchored_(date, 12, anchorDay);
+      return addMonthsAnchored_(key, 12, anchorDay);
     default:
       return null;
   }
-}
-
-/**
- * "Net 30" and similar, as a number of days. Returns null when the terms cannot
- * be read, so the caller says so instead of inventing a due date.
- */
-function paymentTermDays_(terms) {
-  const match = /(\d+)/.exec(String(terms == null ? '' : terms));
-  if (!match) return null;
-  const days = parseInt(match[1], 10);
-  return isNaN(days) ? null : days;
 }
 
 /**
@@ -233,13 +216,17 @@ function paymentTermDays_(terms) {
  * skipped, not reissued.
  */
 function generateRecurringInvoices() {
-  const lock = LockService.getDocumentLock();
-  if (!lock.tryLock(30000)) {
-    return { success: false, error: 'A recurring run is already in progress. Please try again in a moment.' };
+  try {
+    return withDocumentLock_(generateRecurringInvoicesLocked_);
+  } catch (error) {
+    return { success: false, error: error.message };
   }
+}
 
+function generateRecurringInvoicesLocked_() {
   try {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    const timeZone = spreadsheet.getSpreadsheetTimeZone();
     const sheet = spreadsheet.getSheetByName(CONFIG.RECURRING_SHEET_NAME);
     if (!sheet) {
       return { success: false, error: 'Recurring Invoices sheet not found. Please run Setup Sheets first.' };
@@ -262,7 +249,6 @@ function generateRecurringInvoices() {
     const cols = {
       id: headerIndex_(headers, 'Recurring ID'),
       client: headerIndex_(headers, 'Client ID'),
-      description: headerIndex_(headers, 'Description'),
       frequency: headerIndex_(headers, 'Frequency'),
       start: headerIndex_(headers, 'Start Date'),
       end: headerIndex_(headers, 'End Date'),
@@ -295,48 +281,47 @@ function generateRecurringInvoices() {
     const alreadyIssued = existingRecurringKeys_(invoicesSheet);
 
     // Client payment terms, read once rather than per definition.
+    const defaultDays = getInvoiceSettings().defaultDueDays;
     const clientsResult = getClients();
     const clientTerms = {};
     if (clientsResult.success) {
       clientsResult.clients.forEach(c => {
-        clientTerms[String(c['Client ID'])] = c['Payment Terms'];
+        clientTerms[c.id.toLowerCase()] = c.dueDays;
       });
     }
 
-    const today = dateOnly_(new Date());
+    const today = todayKey_(timeZone);
     const created = [];
     const skipped = [];
     const problems = [];
     let stillDue = 0;
-    const body = rows.slice(1);
 
-    for (let i = 0; i < body.length; i++) {
-      const row = body[i];
-      const recurringId = String(row[cols.id] || '').trim();
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      const recurringId = cellText_(row[cols.id]);
       if (!recurringId) continue;
 
-      if (cols.active !== -1 && String(row[cols.active] || '').trim().toLowerCase() !== 'yes') {
+      if (cols.active !== -1 && cellText_(row[cols.active]).toLowerCase() !== 'yes') {
         skipped.push(recurringId + ': not active');
         continue;
       }
 
-      const frequency = String(row[cols.frequency] || '').trim();
+      const frequency = cellText_(row[cols.frequency]);
       if (RECURRING_FREQUENCIES.indexOf(frequency) === -1) {
         problems.push(recurringId + ': frequency "' + frequency + '" is not one of ' +
           RECURRING_FREQUENCIES.join(', '));
         continue;
       }
 
-      let nextIssue = dateOnly_(row[cols.next]);
-      const start = cols.start === -1 ? null : dateOnly_(row[cols.start]);
-      if (!nextIssue) nextIssue = start;
+      const start = cols.start === -1 ? '' : toDateKey_(row[cols.start], timeZone);
+      let nextIssue = toDateKey_(row[cols.next], timeZone) || start;
       if (!nextIssue) {
         problems.push(recurringId + ': neither Next Issue Date nor Start Date could be read');
         continue;
       }
 
-      const end = cols.end === -1 ? null : dateOnly_(row[cols.end]);
-      const anchorDay = (start || nextIssue).getDate();
+      const end = cols.end === -1 ? '' : toDateKey_(row[cols.end], timeZone);
+      const anchorDay = Number((start || nextIssue).slice(8, 10));
 
       const parsed = parseRecurringLineItems_(row[cols.lineItems]);
       if (!parsed.success) {
@@ -344,54 +329,53 @@ function generateRecurringInvoices() {
         continue;
       }
 
-      let dueInDays = cols.dueIn === -1 ? null : Number(row[cols.dueIn]);
-      if (!isFinite(dueInDays) || dueInDays === 0) {
-        dueInDays = paymentTermDays_(clientTerms[String(row[cols.client])]);
+      // An empty "Due In (days)" follows the client's payment terms; an explicit 0 means due on issue.
+      const dueCell = cols.dueIn === -1 ? '' : cellText_(row[cols.dueIn]);
+      let dueInDays = dueCell === '' ? null : Number(dueCell);
+      if (dueInDays !== null && (!isFinite(dueInDays) || dueInDays < 0 || dueInDays > 365)) {
+        problems.push(recurringId + ': "Due In (days)" must be a number from 0 to 365');
+        continue;
       }
-      let dueNote = '';
-      if (dueInDays === null || !isFinite(dueInDays)) {
-        dueInDays = 0;
-        dueNote = ' (no payment term given, so invoiced due on receipt)';
+      if (dueInDays === null) {
+        const termDays = clientTerms[cellText_(row[cols.client]).toLowerCase()];
+        dueInDays = termDays === undefined ? defaultDays : termDays;
       }
 
       let issuedForThisRow = 0;
-      let lastInvoiceId = cols.lastInvoice === -1 ? '' : String(row[cols.lastInvoice] || '');
+      let lastInvoiceId = cols.lastInvoice === -1 ? '' : cellText_(row[cols.lastInvoice]);
       let rowChanged = false;
 
-      while (nextIssue && nextIssue.getTime() <= today.getTime()) {
-        if (end && nextIssue.getTime() > end.getTime()) {
-          skipped.push(recurringId + ': schedule ended ' + formatInvoiceDate_(end));
+      while (nextIssue && nextIssue <= today) {
+        if (end && nextIssue > end) {
+          skipped.push(recurringId + ': schedule ended ' + end);
           break;
         }
         if (issuedForThisRow >= RECURRING_MAX_PER_RUN) {
           stillDue++;
           problems.push(recurringId + ': ' + RECURRING_MAX_PER_RUN +
-            ' invoices issued this run, more are still due — run again to continue');
+            ' invoices issued this run, more are still due - run again to continue');
           break;
         }
 
-        const key = recurringId + '|' + Utilities.formatDate(nextIssue, userTimeZone_(), 'yyyy-MM-dd');
+        const key = recurringId + '|' + nextIssue;
         if (alreadyIssued[key]) {
-          skipped.push(recurringId + ': ' + formatInvoiceDate_(nextIssue) + ' was already issued as ' + alreadyIssued[key]);
+          skipped.push(recurringId + ': ' + nextIssue + ' was already issued as ' + alreadyIssued[key]);
           nextIssue = advanceSchedule_(nextIssue, frequency, anchorDay);
           rowChanged = true;
           continue;
         }
 
-        const dueDate = new Date(nextIssue.getTime());
-        dueDate.setDate(dueDate.getDate() + dueInDays);
-
         const result = createInvoice({
-          clientId: String(row[cols.client] || ''),
+          clientId: cellText_(row[cols.client]),
           items: parsed.items,
           invoiceDate: nextIssue,
-          dueDate: dueDate,
-          notes: cols.notes === -1 ? '' : String(row[cols.notes] || ''),
+          dueDate: addDaysToKey_(nextIssue, dueInDays),
+          notes: cols.notes === -1 ? '' : cellText_(row[cols.notes]),
           recurringId: recurringId
         });
 
         if (!result.success) {
-          problems.push(recurringId + ' (' + formatInvoiceDate_(nextIssue) + '): ' + result.error);
+          problems.push(recurringId + ' (' + nextIssue + '): ' + result.error);
           break;
         }
 
@@ -400,27 +384,23 @@ function generateRecurringInvoices() {
         created.push({
           recurringId: recurringId,
           invoiceId: result.invoiceNumber,
-          invoiceDate: formatInvoiceDate_(nextIssue),
-          currency: result.currency,
-          note: dueNote
+          invoiceDate: nextIssue,
+          currency: result.currency
         });
         issuedForThisRow++;
         rowChanged = true;
         nextIssue = advanceSchedule_(nextIssue, frequency, anchorDay);
       }
 
+      // Only the cells that changed are written, so formulas and formats elsewhere in the row stay.
       if (rowChanged) {
-        if (nextIssue) row[cols.next] = nextIssue;
-        if (cols.lastInvoice !== -1) row[cols.lastInvoice] = lastInvoiceId;
-        if (cols.lastGenerated !== -1 && issuedForThisRow > 0) row[cols.lastGenerated] = new Date();
+        const rowNumber = i + 1;
+        if (nextIssue) sheet.getRange(rowNumber, cols.next + 1).setValue(Utilities.parseDate(nextIssue, timeZone, 'yyyy-MM-dd'));
+        if (cols.lastInvoice !== -1) sheet.getRange(rowNumber, cols.lastInvoice + 1).setValue(lastInvoiceId);
+        if (cols.lastGenerated !== -1 && issuedForThisRow > 0) sheet.getRange(rowNumber, cols.lastGenerated + 1).setValue(new Date());
       }
     }
-
-    // One write for the whole schedule block rather than a cell at a time.
-    if (body.length > 0) {
-      sheet.getRange(2, 1, body.length, headers.length).setValues(body);
-      SpreadsheetApp.flush();
-    }
+    SpreadsheetApp.flush();
 
     return {
       success: true,
@@ -433,9 +413,7 @@ function generateRecurringInvoices() {
         : created.length + ' invoice' + (created.length === 1 ? '' : 's') + ' created.'
     };
   } catch (error) {
-    return { success: false, error: error.toString() };
-  } finally {
-    lock.releaseLock();
+    return { success: false, error: error.message };
   }
 }
 
@@ -455,11 +433,11 @@ function existingRecurringKeys_(invoicesSheet) {
 
   const timeZone = userTimeZone_();
   for (let i = 1; i < rows.length; i++) {
-    const recurringId = String(rows[i][recurringCol] || '').trim();
+    const recurringId = cellText_(rows[i][recurringCol]);
     if (!recurringId) continue;
-    const date = dateOnly_(rows[i][dateCol]);
+    const date = toDateKey_(rows[i][dateCol], timeZone);
     if (!date) continue;
-    keys[recurringId + '|' + Utilities.formatDate(date, timeZone, 'yyyy-MM-dd')] =
+    keys[recurringId + '|' + date] =
       idCol === -1 ? 'an earlier invoice' : String(rows[i][idCol] || 'an earlier invoice');
   }
   return keys;

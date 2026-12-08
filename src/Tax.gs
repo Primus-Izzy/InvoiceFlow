@@ -155,17 +155,6 @@ function setTaxSettings(settings) {
 }
 
 /**
- * Tax on a base amount at a percentage rate. Returns 0 for anything that is not
- * a usable pair of numbers rather than NaN, which would poison a total.
- */
-function taxAmountFor(base, ratePercent) {
-  var amount = Number(base);
-  var rate = Number(ratePercent);
-  if (!isFinite(amount) || !isFinite(rate) || rate <= 0) return 0;
-  return amount * (rate / 100);
-}
-
-/**
  * A short human description, e.g. "VAT 7.5%" or "No tax".
  */
 function describeTax(settings) {

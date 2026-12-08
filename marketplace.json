@@ -1,0 +1,153 @@
+{
+  "name": "InvoiceFlow",
+  "tagline": "Create, email and track invoices, payments and recurring billing in Sheets",
+  "shortDescription": "Keep clients and products in Google Sheets, create itemized invoices in any currency with the tax you choose, send PDFs, record payments, see what is overdue and issue recurring invoices.",
+  "description": "InvoiceFlow turns a Google Sheets spreadsheet into a simple invoicing system for freelancers, consultants and small businesses. One click creates a Clients sheet, an Items sheet for your products and services, an Invoices sheet, a Payments sheet and a Recurring Invoices sheet. A few example rows show the format, and your existing data is never erased.\n\nCreate invoices in the sidebar: choose a client and items, adjust quantities and prices, and watch the subtotal, tax and total update as you type. Every client can be invoiced in its own currency (43 fiat and crypto currencies), and you choose the tax: a preset such as VAT or GST, or your own label and rate, applied once to the total or per line. The default is no tax. Lines are rounded to the currency's smallest unit and tax is rounded once per rate, so totals match a calculator. Invoice numbers are sequential with your own prefix and are never reused, and the due date follows each client's payment terms.\n\nSave any invoice as a professional PDF in an InvoiceFlow folder in your Google Drive, with your business details, the client's billing address, line items, tax, payments received, the balance due, notes and payment instructions. Or email it to the client with the PDF attached, straight from your Google account, using a standard or custom message.\n\nTrack your money: record full or partial payments, see invoices that are partly paid, paid, overdue or cancelled, and get an ageing summary (current, 1-30, 31-60, 61-90 and 90+ days past due) for each currency. Define recurring invoices in a sheet and generate the ones that are due; each date is issued once, even if you run it twice. Everything stays in your spreadsheet, so you can sort, filter and chart it like any other sheet.\n\nInvoiceFlow works only in the spreadsheet you open it in and only sends an email when you click Send. It does not use any outside service; the optional currency conversion sheet is a GOOGLEFINANCE formula that Google Sheets evaluates itself.",
+  "category": "Accounting & finance",
+  "features": [
+    "One-click setup of Clients, Items, Invoices, Payments and Recurring Invoices sheets that never erases your data",
+    "Itemized invoices with live totals in the sidebar",
+    "A currency for each client (43 fiat and crypto currencies); totals are never added across currencies",
+    "Configurable tax: country presets or your own label and rate, once on the total or per line; default is no tax",
+    "Rounding to the currency's smallest unit and sequential invoice numbers that are never reused",
+    "Due dates from each client's payment terms",
+    "PDF invoices saved in an InvoiceFlow folder in Google Drive",
+    "Email invoices with the PDF attached from your Google account",
+    "Full and partial payments with a payment history, Partly Paid and Paid statuses",
+    "Overdue detection, ageing summary per currency and an indicative GOOGLEFINANCE conversion sheet",
+    "Recurring invoices (weekly to yearly) that are never issued twice for the same date",
+    "Quick invoice for the client selected in the Clients sheet, cancel an unpaid invoice",
+    "Invoice settings for business details, prefix, payment terms and payment instructions"
+  ],
+  "howToUse": [
+    "Open a spreadsheet and choose Extensions > InvoiceFlow > Setup Sheets.",
+    "Replace the example clients and items with your own (every client needs a Client ID).",
+    "Choose Extensions > InvoiceFlow > Invoice Settings and enter your business details.",
+    "Choose Extensions > InvoiceFlow > Open InvoiceFlow, open Currency & tax to set the currency and tax, pick a client and items, and click Create invoice.",
+    "In the invoice list, click PDF to save the invoice in Drive or Email to send it to the client.",
+    "Use Record a payment or Settle in full when money arrives, and Outstanding or Ageing Summary to see what is overdue.",
+    "For repeat billing, add a row to the Recurring Invoices sheet and choose Generate Due Recurring Invoices."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/drive.file",
+      "why": "Creates the InvoiceFlow Invoices folder and saves invoice PDFs in it. InvoiceFlow can only access the files and folders it creates; it cannot see your other Drive files."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Shows the InvoiceFlow menu, the sidebar, the Invoice Settings and Help dialogs and messages inside Google Sheets."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/script.send_mail",
+      "why": "Sends an invoice email with the PDF attached from your Google account when you click Send invoice. It cannot read your email."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets.currentonly",
+      "why": "Reads your clients and items and saves invoices, payments and recurring definitions in the spreadsheet where the add-on is used. It cannot access any other spreadsheet."
+    }
+  ],
+  "dataUse": [
+    "InvoiceFlow reads and writes only the spreadsheet in which you use it.",
+    "Clients, items, invoices (with their line items), payments and recurring invoice definitions are stored in sheets of that spreadsheet in your Google account.",
+    "Your business details, currency and tax settings are stored in the spreadsheet's document properties; the ID of your PDF folder is stored in your user properties.",
+    "Invoice PDFs are saved as new files in your own Google Drive.",
+    "An email is sent only when you click Send invoice, from your Google account to the address you confirm, with the invoice PDF attached.",
+    "The optional conversion sheet contains GOOGLEFINANCE formulas that Google Sheets evaluates itself; no data is sent to any service outside Google, and InvoiceFlow does not collect analytics."
+  ],
+  "externalServices": [],
+  "keywords": [
+    "invoice",
+    "invoicing",
+    "billing",
+    "invoice generator",
+    "PDF invoice",
+    "email invoice",
+    "freelancer",
+    "small business",
+    "accounts receivable",
+    "Google Sheets add-on",
+    "recurring invoices",
+    "multi-currency",
+    "VAT",
+    "payment tracking"
+  ],
+  "screenshot": {
+    "open": "openSidebar",
+    "setup": [
+      {
+        "fn": "saveMoneySettings",
+        "args": [
+          {
+            "currencyCode": "USD",
+            "taxPresetId": "custom",
+            "taxLabel": "Sales tax",
+            "taxRate": 7.5,
+            "taxAppliesTo": "invoice"
+          }
+        ]
+      },
+      {
+        "fn": "saveInvoiceSettings",
+        "args": [
+          {
+            "businessName": "Example Studio (sample data)",
+            "businessAddress": "1 Example Street",
+            "businessEmail": "billing@example.com",
+            "businessPhone": "",
+            "taxId": "",
+            "invoicePrefix": "INV-",
+            "defaultDueDays": 30,
+            "paymentInstructions": "Pay by bank transfer (example)",
+            "footerNote": "Thank you for your business!"
+          }
+        ]
+      },
+      {
+        "fn": "createInvoice",
+        "args": [
+          {
+            "clientId": "CLT001",
+            "invoiceDate": "2026-11-02",
+            "items": [
+              {
+                "itemId": "ITM001",
+                "quantity": 8,
+                "unitPrice": 150
+              }
+            ],
+            "notes": "Example invoice"
+          }
+        ]
+      },
+      {
+        "fn": "createInvoice",
+        "args": [
+          {
+            "clientId": "CLT002",
+            "invoiceDate": "2026-11-20",
+            "items": [
+              {
+                "itemId": "ITM003",
+                "quantity": 3,
+                "unitPrice": 200
+              }
+            ],
+            "notes": "Example invoice"
+          }
+        ]
+      },
+      {
+        "fn": "recordPayment",
+        "args": [
+          {
+            "invoiceId": "INV-001",
+            "amount": 500,
+            "date": "2026-11-15",
+            "method": "Transfer",
+            "reference": "Example payment"
+          }
+        ]
+      }
+    ]
+  }
+}

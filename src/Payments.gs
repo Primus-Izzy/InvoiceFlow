@@ -24,21 +24,14 @@ const PAYMENT_EPSILON = 0.005;
 const AGEING_BUCKETS = ['Current', '1-30', '31-60', '61-90', '90+'];
 
 /**
- * Creates the Payments sheet. Called from setupDataSheets, which has already
- * taken the user's confirmation before anything is cleared.
+ * Formats the Payments sheet (headers and the sheet itself are created by Setup Sheets, which never
+ * clears an existing sheet).
  */
-function setupPaymentsSheet(spreadsheet) {
-  let sheet = spreadsheet.getSheetByName(CONFIG.PAYMENTS_SHEET_NAME);
-  if (sheet) {
-    sheet.clear();
-  } else {
-    sheet = spreadsheet.insertSheet(CONFIG.PAYMENTS_SHEET_NAME);
-  }
-
-  sheet.getRange(1, 1, 1, PAYMENT_HEADERS.length).setValues([PAYMENT_HEADERS]);
-  sheet.getRange(1, 1, 1, PAYMENT_HEADERS.length).setFontWeight('bold');
-  sheet.setFrozenRows(1);
-  sheet.autoResizeColumns(1, PAYMENT_HEADERS.length);
+function setupPaymentsSheet(sheet) {
+  const rows = Math.max(sheet.getMaxRows() - 1, 1);
+  sheet.getRange(2, PAYMENT_HEADERS.indexOf('Payment Date') + 1, rows, 1).setNumberFormat('yyyy-mm-dd');
+  sheet.getRange(2, PAYMENT_HEADERS.indexOf('Recorded At') + 1, rows, 1).setNumberFormat('yyyy-mm-dd hh:mm');
+  sheet.getRange(1, PAYMENT_HEADERS.indexOf('Invoice ID') + 1).setNote('The Invoice ID this payment belongs to. Use the sidebar to record payments; the invoice\'s Paid Amount, Balance and Status are recalculated from these rows.');
 }
 
 /**
@@ -50,7 +43,7 @@ function nextPaymentId_() {
   const current = parseInt(props.getProperty(PAYMENT_SEQ_PROP), 10);
   const next = (isNaN(current) ? 0 : current) + 1;
   props.setProperty(PAYMENT_SEQ_PROP, String(next));
-  return 'PAY-' + ('000' + next).slice(-4);
+  return 'PAY-' + (next < 1000 ? ('000' + next).slice(-4) : String(next));
 }
 
 /**
@@ -99,12 +92,8 @@ function getInvoicePayments(invoiceId) {
       return { success: false, error: 'Payments sheet not found. Please run Setup Sheets first.' };
     }
 
-    const invoiceResult = getInvoiceData(invoiceId);
-    if (!invoiceResult.success) {
-      return { success: false, error: invoiceResult.error };
-    }
-
-    const currency = getCurrency(invoiceResult.invoice['Currency']);
+    const located = findInvoiceRow_(invoiceId);
+    const currency = invoiceCurrency_(cellValue_(located, 'currency'));
     const payments = getPaymentsForInvoice_(invoiceId).map(p => ({
       paymentId: p.paymentId,
       date: formatInvoiceDate_(p.date),
@@ -115,7 +104,7 @@ function getInvoicePayments(invoiceId) {
     }));
 
     const paid = payments.reduce((sum, p) => sum + p.amount, 0);
-    const total = Number(invoiceResult.invoice['Total Amount']) || 0;
+    const total = parseNumber_(cellValue_(located, 'totalamount')) || 0;
 
     return {
       success: true,
@@ -127,144 +116,125 @@ function getInvoicePayments(invoiceId) {
       outstandingText: formatMoney(roundMoney_(total - paid, currency), currency)
     };
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: error.message };
   }
 }
 
+/** The value of a column (by normalized header name) of a located invoice row. */
+function cellValue_(located, key) {
+  return located.index[key] === undefined ? '' : located.values[located.index[key]];
+}
+
 /**
- * Records a payment — full or partial — against an invoice, then rewrites that
+ * Records a payment - full or partial - against an invoice, then rewrites that
  * invoice's paid amount, balance and status from the payment rows themselves.
  *
  * Refuses an amount larger than the outstanding balance rather than quietly
  * creating a negative balance, and names the actual balance in the error.
  */
 function recordPayment(payment) {
-  const lock = LockService.getDocumentLock();
-  if (!lock.tryLock(30000)) {
-    return { success: false, error: 'Another payment is being recorded right now. Please try again in a moment.' };
-  }
-
   try {
-    const input = payment || {};
-    const invoiceId = String(input.invoiceId || '').trim();
-    if (!invoiceId) {
-      return { success: false, error: 'An invoice must be chosen before a payment can be recorded.' };
-    }
-
-    const amount = Number(input.amount);
-    if (!isFinite(amount) || amount <= 0) {
-      return { success: false, error: 'Enter a payment amount greater than zero.' };
-    }
-
-    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    const paymentsSheet = spreadsheet.getSheetByName(CONFIG.PAYMENTS_SHEET_NAME);
-    if (!paymentsSheet) {
-      return { success: false, error: 'Payments sheet not found. Please run Setup Sheets first.' };
-    }
-
-    const invoicesSheet = spreadsheet.getSheetByName(CONFIG.INVOICES_SHEET_NAME);
-    if (!invoicesSheet) {
-      return { success: false, error: 'Invoices sheet not found. Please run Setup Sheets first.' };
-    }
-
-    const invoiceRows = invoicesSheet.getDataRange().getValues();
-    const invoiceHeaders = invoiceRows[0];
-    const idCol = headerIndex_(invoiceHeaders, 'Invoice ID');
-    const totalCol = headerIndex_(invoiceHeaders, 'Total Amount');
-    const paidCol = headerIndex_(invoiceHeaders, 'Paid Amount');
-    const balanceCol = headerIndex_(invoiceHeaders, 'Balance');
-    const statusCol = headerIndex_(invoiceHeaders, 'Status');
-    const paidDateCol = headerIndex_(invoiceHeaders, 'Paid Date');
-    const currencyCol = headerIndex_(invoiceHeaders, 'Currency');
-
-    if (idCol === -1 || totalCol === -1 || paidCol === -1 || balanceCol === -1) {
-      return {
-        success: false,
-        error: 'The Invoices sheet is missing one of the Invoice ID, Total Amount, Paid Amount or Balance columns.'
-      };
-    }
-
-    let rowNumber = -1;
-    let invoiceRow = null;
-    for (let i = 1; i < invoiceRows.length; i++) {
-      if (String(invoiceRows[i][idCol]) === invoiceId) {
-        rowNumber = i + 1;
-        invoiceRow = invoiceRows[i];
-        break;
+    return withDocumentLock_(() => {
+      const input = payment || {};
+      const invoiceId = String(input.invoiceId || '').trim();
+      if (!invoiceId) {
+        return { success: false, error: 'An invoice must be chosen before a payment can be recorded.' };
       }
-    }
-    if (!invoiceRow) {
-      return { success: false, error: 'Invoice ' + invoiceId + ' was not found.' };
-    }
 
-    const currency = getCurrency(currencyCol === -1 ? '' : invoiceRow[currencyCol]);
-    const total = Number(invoiceRow[totalCol]) || 0;
-    const alreadyPaid = getPaymentsForInvoice_(invoiceId).reduce((sum, p) => sum + p.amount, 0);
-    const outstanding = roundMoney_(total - alreadyPaid, currency);
+      const amount = parseNumber_(input.amount);
+      if (amount === null || amount <= 0) {
+        return { success: false, error: 'Enter a payment amount greater than zero.' };
+      }
 
-    if (amount > outstanding + PAYMENT_EPSILON) {
+      const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+      const timeZone = spreadsheet.getSpreadsheetTimeZone();
+      const paymentsSheet = spreadsheet.getSheetByName(CONFIG.PAYMENTS_SHEET_NAME);
+      if (!paymentsSheet) {
+        return { success: false, error: 'Payments sheet not found. Please run Setup Sheets first.' };
+      }
+
+      const located = findInvoiceRow_(invoiceId);
+      if (located.index.balance === undefined || located.index.paidamount === undefined) {
+        return {
+          success: false,
+          error: 'The Invoices sheet is missing the Paid Amount or Balance column. Run Setup Sheets to add it.'
+        };
+      }
+      const number = cellText_(cellValue_(located, 'invoiceid'));
+      if (cellText_(cellValue_(located, 'status')) === 'Cancelled') {
+        return { success: false, error: 'Invoice ' + number + ' is cancelled, so no payment can be recorded against it.' };
+      }
+
+      const currency = invoiceCurrency_(cellValue_(located, 'currency'));
+      const total = parseNumber_(cellValue_(located, 'totalamount')) || 0;
+      const alreadyPaid = getPaymentsForInvoice_(number).reduce((sum, p) => sum + p.amount, 0);
+      const outstanding = roundMoney_(total - alreadyPaid, currency);
+
+      if (amount > outstanding + PAYMENT_EPSILON) {
+        return {
+          success: false,
+          error: 'That payment of ' + formatMoney(amount, currency) + ' is more than the ' +
+            formatMoney(outstanding, currency) + ' outstanding on invoice ' + number +
+            '. Record the outstanding amount, or correct the invoice total first.'
+        };
+      }
+
+      const dateKey = input.date ? dateKeyFromInput_(input.date) : todayKey_(timeZone);
+      if (!dateKey) {
+        return { success: false, error: 'The payment date could not be read. Use the date picker.' };
+      }
+      const paymentDate = Utilities.parseDate(dateKey, timeZone, 'yyyy-MM-dd');
+
+      const method = String(input.method || '').trim();
+      const reference = String(input.reference || '').trim();
+      const notes = String(input.notes || '').trim();
+      if (method.length > 100 || reference.length > 200 || notes.length > 500) {
+        return { success: false, error: 'The method, reference or notes are too long.' };
+      }
+
+      const paymentId = nextPaymentId_();
+      const rounded = roundMoney_(amount, currency);
+      paymentsSheet.appendRow([
+        paymentId,
+        number,
+        paymentDate,
+        rounded,
+        currency.code,
+        textCell_(method),
+        textCell_(reference),
+        textCell_(notes),
+        new Date()
+      ]);
+
+      const amountColumn = headerIndex_(PAYMENT_HEADERS, 'Amount') + 1;
+      paymentsSheet.getRange(paymentsSheet.getLastRow(), amountColumn)
+        .setNumberFormat(currencyNumberFormat(currency));
+
+      // Recompute from the payment rows rather than incrementing, so a manually
+      // edited or deleted payment row is reflected instead of drifting.
+      const paid = roundMoney_(
+        getPaymentsForInvoice_(number).reduce((sum, p) => sum + p.amount, 0), currency);
+      const balance = roundMoney_(total - paid, currency);
+      const settled = balance <= PAYMENT_EPSILON;
+
+      setCellByHeader_(located, 'paidamount', paid);
+      setCellByHeader_(located, 'balance', balance);
+      setCellByHeader_(located, 'status', settled ? 'Paid' : 'Partly Paid');
+      setCellByHeader_(located, 'paiddate', settled ? paymentDate : '');
+      SpreadsheetApp.flush();
+
       return {
-        success: false,
-        error: 'That payment of ' + formatMoney(amount, currency) + ' is more than the ' +
-          formatMoney(outstanding, currency) + ' outstanding on invoice ' + invoiceId +
-          '. Record the outstanding amount, or correct the invoice total first.'
+        success: true,
+        paymentId: paymentId,
+        message: 'Recorded ' + formatMoney(rounded, currency) + ' against ' + number +
+          '. Outstanding is now ' + formatMoney(balance, currency) + '.',
+        paidText: formatMoney(paid, currency),
+        balanceText: formatMoney(balance, currency),
+        fullySettled: settled
       };
-    }
-
-    const paymentDate = input.date ? new Date(input.date) : new Date();
-    if (isNaN(paymentDate.getTime())) {
-      return { success: false, error: 'The payment date could not be read. Use the date picker.' };
-    }
-
-    const paymentId = nextPaymentId_();
-    const rounded = roundMoney_(amount, currency);
-    paymentsSheet.appendRow([
-      paymentId,
-      invoiceId,
-      paymentDate,
-      rounded,
-      currency.code,
-      String(input.method || ''),
-      String(input.reference || ''),
-      String(input.notes || ''),
-      new Date()
-    ]);
-
-    const amountColumn = headerIndex_(PAYMENT_HEADERS, 'Amount') + 1;
-    paymentsSheet.getRange(paymentsSheet.getLastRow(), amountColumn)
-      .setNumberFormat(currencyNumberFormat(currency));
-
-    // Recompute from the payment rows rather than incrementing, so a manually
-    // edited or deleted payment row is reflected instead of drifting.
-    const paid = roundMoney_(
-      getPaymentsForInvoice_(invoiceId).reduce((sum, p) => sum + p.amount, 0), currency);
-    const balance = roundMoney_(total - paid, currency);
-
-    const updated = invoiceRow.slice();
-    updated[paidCol] = paid;
-    updated[balanceCol] = balance;
-    if (statusCol !== -1) {
-      updated[statusCol] = balance <= PAYMENT_EPSILON ? 'Paid' : 'Partly Paid';
-    }
-    if (paidDateCol !== -1) {
-      updated[paidDateCol] = balance <= PAYMENT_EPSILON ? paymentDate : '';
-    }
-    invoicesSheet.getRange(rowNumber, 1, 1, updated.length).setValues([updated]);
-    SpreadsheetApp.flush();
-
-    return {
-      success: true,
-      paymentId: paymentId,
-      message: 'Recorded ' + formatMoney(rounded, currency) + ' against ' + invoiceId +
-        '. Outstanding is now ' + formatMoney(balance, currency) + '.',
-      paidText: formatMoney(paid, currency),
-      balanceText: formatMoney(balance, currency),
-      fullySettled: balance <= PAYMENT_EPSILON
-    };
+    });
   } catch (error) {
-    return { success: false, error: error.toString() };
-  } finally {
-    lock.releaseLock();
+    return { success: false, error: error.message };
   }
 }
 
@@ -277,39 +247,35 @@ function recordPayment(payment) {
  */
 function recordFullPayment(invoiceId, method, reference) {
   try {
-    const invoiceResult = getInvoiceData(invoiceId);
-    if (!invoiceResult.success) {
-      return { success: false, error: invoiceResult.error };
+    const located = findInvoiceRow_(invoiceId);
+    const number = cellText_(cellValue_(located, 'invoiceid'));
+    const currency = invoiceCurrency_(cellValue_(located, 'currency'));
+    const total = parseNumber_(cellValue_(located, 'totalamount'));
+    if (total === null) {
+      return { success: false, error: 'Invoice ' + number + ' has no readable total, so it cannot be settled.' };
     }
 
-    const invoice = invoiceResult.invoice;
-    const currency = getCurrency(invoice['Currency']);
-    const total = Number(invoice['Total Amount']);
-    if (!isFinite(total)) {
-      return { success: false, error: 'Invoice ' + invoiceId + ' has no readable total, so it cannot be settled.' };
-    }
-
-    const paid = getPaymentsForInvoice_(invoiceId).reduce((sum, p) => sum + p.amount, 0);
+    const paid = getPaymentsForInvoice_(number).reduce((sum, p) => sum + p.amount, 0);
     const outstanding = roundMoney_(total - paid, currency);
 
     if (outstanding <= PAYMENT_EPSILON) {
       return {
         success: false,
-        error: 'Invoice ' + invoiceId + ' already has nothing outstanding (' +
+        error: 'Invoice ' + number + ' already has nothing outstanding (' +
           formatMoney(outstanding, currency) + ').'
       };
     }
 
     return recordPayment({
-      invoiceId: invoiceId,
+      invoiceId: number,
       amount: outstanding,
-      date: new Date(),
+      date: todayKey_(),
       method: method || 'Marked paid in full',
       reference: reference || '',
       notes: ''
     });
   } catch (error) {
-    return { success: false, error: error.toString() };
+    return { success: false, error: error.message };
   }
 }
 
@@ -360,7 +326,7 @@ function getAgeingReport() {
       };
     }
 
-    const today = dateOnly_(new Date());
+    const today = todayKey_();
     const groups = {};
     const undated = [];
 
@@ -368,18 +334,19 @@ function getAgeingReport() {
       const row = rows[i];
       const invoiceId = String(row[idCol] || '');
       if (!invoiceId) continue;
+      if (statusCol !== -1 && cellText_(row[statusCol]) === 'Cancelled') continue;
 
       const balance = Number(row[balanceCol]);
       if (!isFinite(balance) || balance <= PAYMENT_EPSILON) continue;
 
-      const code = getCurrency(currencyCol === -1 ? '' : row[currencyCol]).code;
+      const code = invoiceCurrency_(currencyCol === -1 ? '' : row[currencyCol]).code;
       if (!groups[code]) {
         groups[code] = { currencyCode: code, buckets: {}, invoices: [], outstanding: 0, count: 0 };
         AGEING_BUCKETS.forEach(b => { groups[code].buckets[b] = { amount: 0, count: 0 }; });
       }
       const group = groups[code];
 
-      const due = dueCol === -1 ? null : dateOnly_(row[dueCol]);
+      const due = dueCol === -1 ? '' : toDateKey_(row[dueCol]);
       if (!due) {
         undated.push({
           invoiceId: invoiceId,
@@ -390,7 +357,7 @@ function getAgeingReport() {
         continue;
       }
 
-      const daysOverdue = Math.floor((today.getTime() - due.getTime()) / 86400000);
+      const daysOverdue = daysBetweenKeys_(due, today);
       const bucket = ageingBucketFor_(daysOverdue);
       group.buckets[bucket].amount += balance;
       group.buckets[bucket].count += 1;
@@ -472,8 +439,11 @@ function writeOutstandingConversion(targetCurrencyCode) {
       return { success: false, error: 'There is nothing outstanding to convert.' };
     }
 
+    if (!isKnownCurrency_(targetCurrencyCode)) {
+      return { success: false, error: 'Unsupported currency code: ' + targetCurrencyCode };
+    }
     const target = getCurrency(targetCurrencyCode);
-    const sheetName = 'Outstanding (converted)';
+    const sheetName = CONFIG.CONVERSION_SHEET_NAME;
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     let sheet = spreadsheet.getSheetByName(sheetName);
     if (sheet) {
@@ -487,9 +457,12 @@ function writeOutstandingConversion(targetCurrencyCode) {
     sheet.getRange(2, 1, 1, 2).setValues([['Currency', 'Outstanding']]);
     sheet.getRange(2, 1, 1, 2).setFontWeight('bold');
 
-    // Re-read the raw amounts rather than parsing the formatted strings.
-    const rows = report.currencies.map(group => [group.currencyCode, group.outstandingText]);
+    // Raw amounts (everything with a balance, including invoices whose due date cannot be read).
+    const rows = report.currencies.map(group => [group.currencyCode, outstandingAmountFor_(group.currencyCode)]);
     sheet.getRange(3, 1, rows.length, 2).setValues(rows);
+    rows.forEach((pair, i) => {
+      sheet.getRange(3 + i, 2).setNumberFormat(currencyNumberFormat(getCurrency(pair[0])));
+    });
 
     let row = 3 + rows.length + 1;
     report.currencies.forEach(group => {
@@ -527,13 +500,15 @@ function outstandingAmountFor_(currencyCode) {
   const headers = rows[0];
   const balanceCol = headerIndex_(headers, 'Balance');
   const currencyCol = headerIndex_(headers, 'Currency');
+  const statusCol = headerIndex_(headers, 'Status');
   if (balanceCol === -1) return 0;
 
   let total = 0;
   const wanted = String(currencyCode).toUpperCase();
   for (let i = 1; i < rows.length; i++) {
-    const code = getCurrency(currencyCol === -1 ? '' : rows[i][currencyCol]).code;
+    const code = invoiceCurrency_(currencyCol === -1 ? '' : rows[i][currencyCol]).code;
     if (code !== wanted) continue;
+    if (statusCol !== -1 && cellText_(rows[i][statusCol]) === 'Cancelled') continue;
     const balance = Number(rows[i][balanceCol]);
     if (isFinite(balance) && balance > PAYMENT_EPSILON) total += balance;
   }

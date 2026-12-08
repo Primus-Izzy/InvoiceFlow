@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InvoiceFlow: Create, email and track invoices, payments and recurring billing in Sheets</title>
+<meta name="description" content="Keep clients and products in Google Sheets, create itemized invoices in any currency with the tax you choose, send PDFs, record payments, see what is overdue and issue recurring invoices.">
+<link rel="icon" href="assets/icon-128.png">
+<style>:root{--accent:hsl(8 65% 42%);--bg:#ffffff;--fg:#1d2330;--muted:#5b6475;--card:#f5f7fa;--line:#e3e7ee;--code:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--bg:#11141a;--fg:#e8ebf1;--muted:#a3abba;--card:#1a1f28;--line:#2a313d;--code:#232a35}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif}
+a{color:var(--accent)}@media (prefers-color-scheme:dark){a{color:color-mix(in srgb,var(--accent) 55%,#fff)}}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+header.top{border-bottom:1px solid var(--line)}header.top .wrap{display:flex;align-items:center;gap:12px;height:60px}
+header.top a.home{display:flex;align-items:center;gap:10px;color:var(--fg);text-decoration:none;font-weight:600}
+header.top nav{margin-left:auto;display:flex;gap:18px;font-size:15px}header.top nav a{color:var(--muted);text-decoration:none}
+.hero{display:grid;grid-template-columns:1fr;gap:28px;padding:48px 0 24px}
+@media(min-width:820px){.hero{grid-template-columns:1.05fr .95fr;align-items:center}}
+.hero h1{font-size:clamp(30px,5vw,44px);line-height:1.15;margin:12px 0}.hero p.lead{font-size:19px;color:var(--muted);margin:0 0 22px}
+.btns{display:flex;flex-wrap:wrap;gap:10px}.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--fg);background:var(--card)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}.btn[aria-disabled=true]{opacity:.7;cursor:default}
+.shot{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}.shot img{display:block;width:100%;height:auto}
+section{padding:28px 0;border-top:1px solid var(--line)}section h2{font-size:24px;margin:0 0 14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+ol.steps{padding-left:22px}ol.steps li{margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+code{background:var(--code);padding:2px 6px;border-radius:6px;font-size:.85em;overflow-wrap:anywhere}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding:26px 0 40px}
+.legal h1{font-size:34px;margin:36px 0 6px}.legal h2{font-size:21px;margin-top:30px}.legal p.meta{color:var(--muted)}
+.cat{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));padding:8px 0 40px}
+.cat a.item{display:flex;gap:14px;align-items:flex-start;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--fg);text-decoration:none}
+.cat a.item:hover{border-color:var(--accent)}.cat .item p{margin:4px 0 0;color:var(--muted);font-size:14px;line-height:1.45}
+.chip{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--code);color:var(--muted)}</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="home" href="./"><img src="assets/icon-128.png" width="32" height="32" alt="">InvoiceFlow</a>
+<nav><a href="./#features">Features</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/Primus-Izzy/InvoiceFlow">GitHub</a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <div>
+    <img src="assets/icon-128.png" width="72" height="72" alt="">
+    <h1>InvoiceFlow</h1>
+    <p class="lead">Create, email and track invoices, payments and recurring billing in Sheets</p>
+    <div class="btns"><span class="btn primary" aria-disabled="true">Google Workspace Marketplace: coming soon</span><a class="btn" href="https://github.com/Primus-Izzy/InvoiceFlow">View source on GitHub</a></div>
+  </div>
+  <div class="shot"><img src="assets/screenshot-1.png" width="1280" height="800" alt="InvoiceFlow sidebar in a spreadsheet"></div>
+</div>
+<section><p>InvoiceFlow turns a Google Sheets spreadsheet into a simple invoicing system for freelancers, consultants and small businesses. One click creates a Clients sheet, an Items sheet for your products and services, an Invoices sheet, a Payments sheet and a Recurring Invoices sheet. A few example rows show the format, and your existing data is never erased.</p><p>Create invoices in the sidebar: choose a client and items, adjust quantities and prices, and watch the subtotal, tax and total update as you type. Every client can be invoiced in its own currency (43 fiat and crypto currencies), and you choose the tax: a preset such as VAT or GST, or your own label and rate, applied once to the total or per line. The default is no tax. Lines are rounded to the currency&#39;s smallest unit and tax is rounded once per rate, so totals match a calculator. Invoice numbers are sequential with your own prefix and are never reused, and the due date follows each client&#39;s payment terms.</p><p>Save any invoice as a professional PDF in an InvoiceFlow folder in your Google Drive, with your business details, the client&#39;s billing address, line items, tax, payments received, the balance due, notes and payment instructions. Or email it to the client with the PDF attached, straight from your Google account, using a standard or custom message.</p><p>Track your money: record full or partial payments, see invoices that are partly paid, paid, overdue or cancelled, and get an ageing summary (current, 1-30, 31-60, 61-90 and 90+ days past due) for each currency. Define recurring invoices in a sheet and generate the ones that are due; each date is issued once, even if you run it twice. Everything stays in your spreadsheet, so you can sort, filter and chart it like any other sheet.</p><p>InvoiceFlow works only in the spreadsheet you open it in and only sends an email when you click Send. It does not use any outside service; the optional currency conversion sheet is a GOOGLEFINANCE formula that Google Sheets evaluates itself.</p></section>
+<section id="features"><h2>Features</h2><div class="grid"><div class="card">One-click setup of Clients, Items, Invoices, Payments and Recurring Invoices sheets that never erases your data</div><div class="card">Itemized invoices with live totals in the sidebar</div><div class="card">A currency for each client (43 fiat and crypto currencies); totals are never added across currencies</div><div class="card">Configurable tax: country presets or your own label and rate, once on the total or per line; default is no tax</div><div class="card">Rounding to the currency&#39;s smallest unit and sequential invoice numbers that are never reused</div><div class="card">Due dates from each client&#39;s payment terms</div><div class="card">PDF invoices saved in an InvoiceFlow folder in Google Drive</div><div class="card">Email invoices with the PDF attached from your Google account</div><div class="card">Full and partial payments with a payment history, Partly Paid and Paid statuses</div><div class="card">Overdue detection, ageing summary per currency and an indicative GOOGLEFINANCE conversion sheet</div><div class="card">Recurring invoices (weekly to yearly) that are never issued twice for the same date</div><div class="card">Quick invoice for the client selected in the Clients sheet, cancel an unpaid invoice</div><div class="card">Invoice settings for business details, prefix, payment terms and payment instructions</div></div></section>
+<section id="how"><h2>How to use</h2><ol class="steps"><li>Open a spreadsheet and choose Extensions &gt; InvoiceFlow &gt; Setup Sheets.</li><li>Replace the example clients and items with your own (every client needs a Client ID).</li><li>Choose Extensions &gt; InvoiceFlow &gt; Invoice Settings and enter your business details.</li><li>Choose Extensions &gt; InvoiceFlow &gt; Open InvoiceFlow, open Currency &amp; tax to set the currency and tax, pick a client and items, and click Create invoice.</li><li>In the invoice list, click PDF to save the invoice in Drive or Email to send it to the client.</li><li>Use Record a payment or Settle in full when money arrives, and Outstanding or Ageing Summary to see what is overdue.</li><li>For repeat billing, add a row to the Recurring Invoices sheet and choose Generate Due Recurring Invoices.</li></ol></section>
+<section id="install"><h2>Install</h2>
+<p>InvoiceFlow is being reviewed for the Google Workspace Marketplace. Until then you can install it from source: the <a href="https://github.com/Primus-Izzy/InvoiceFlow#install">README</a> explains how, with or without developer tools.</p></section>
+<section id="permissions"><h2>Permissions</h2>
+<table><thead><tr><th>Google shows</th><th>Why InvoiceFlow needs it</th></tr></thead><tbody>
+<tr><td>View and manage the spreadsheet you use the add-on in<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>spreadsheets.<wbr>currentonly</code></td><td>Reads your clients and items and saves invoices, payments and recurring definitions in the spreadsheet where the add-on is used. It cannot access any other spreadsheet.</td></tr>
+<tr><td>Display and run third-party web content in prompts and sidebars inside Google applications<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>script.<wbr>container.<wbr>ui</code></td><td>Shows the InvoiceFlow menu, the sidebar, the Invoice Settings and Help dialogs and messages inside Google Sheets.</td></tr>
+<tr><td>See, edit, create, and delete only the specific Google Drive files the add-on uses<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>drive.<wbr>file</code></td><td>Creates the InvoiceFlow Invoices folder and saves invoice PDFs in it. InvoiceFlow can only access the files and folders it creates; it cannot see your other Drive files.</td></tr>
+<tr><td>Send email as you<br><code>https:/<wbr>/<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>script.<wbr>send_mail</code></td><td>Sends an invoice email with the PDF attached from your Google account when you click Send invoice. It cannot read your email.</td></tr>
+</tbody></table>
+<p>Read the <a href="privacy.html">privacy policy</a> for what happens to your data.</p></section>
+<section id="support"><h2>Support</h2><p>Questions, bugs and feature requests: <a href="https://github.com/Primus-Izzy/InvoiceFlow/issues">open an issue on GitHub</a>. Contributions are welcome.</p></section>
+</main>
+<footer><div class="wrap">
+InvoiceFlow is open source under the MIT License. Not affiliated with or endorsed by Google. Google Sheets and Google Workspace are trademarks of Google LLC.
+<br><a href="https://primus-izzy.github.io/">All add-ons</a> · <a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of service</a> · <a href="https://github.com/Primus-Izzy/InvoiceFlow/issues">Support</a>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('styles'); ?>
+</head>
+<body>
+  <form id="settings-form" onsubmit="saveSettingsForm(event)">
+    <p class="hint" style="margin-top: 0;">These details appear on every invoice PDF and email. They are saved in this spreadsheet.</p>
+
+    <div class="form-group">
+      <label for="business-name">Business name</label>
+      <input type="text" id="business-name" maxlength="100" placeholder="Your company or your name">
+    </div>
+    <div class="form-group">
+      <label for="business-address">Address</label>
+      <textarea id="business-address" rows="3" maxlength="500" placeholder="Street&#10;City, State ZIP&#10;Country"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="business-email">Email (replies go here)</label>
+        <input type="email" id="business-email" maxlength="200" placeholder="billing@yourcompany.com">
+      </div>
+      <div class="form-group">
+        <label for="business-phone">Phone</label>
+        <input type="text" id="business-phone" maxlength="40">
+      </div>
+    </div>
+    <div class="form-group">
+      <label for="tax-id">Tax ID / VAT number</label>
+      <input type="text" id="tax-id" maxlength="40">
+    </div>
+    <div class="form-group">
+      <label for="invoice-prefix">Invoice number prefix</label>
+      <input type="text" id="invoice-prefix" maxlength="12" placeholder="INV-">
+      <div class="hint">Currency and tax are set in the sidebar under "Currency &amp; tax".</div>
+    </div>
+    <div class="form-group">
+      <label for="default-due-days">Default payment terms (days)</label>
+      <input type="number" id="default-due-days" min="0" max="365" step="1">
+      <div class="hint">Used when a client has no "Net N" payment terms in the Clients sheet.</div>
+    </div>
+    <div class="form-group">
+      <label for="payment-instructions">Payment instructions</label>
+      <textarea id="payment-instructions" rows="3" maxlength="1000" placeholder="Bank transfer to ... or pay online at ..."></textarea>
+    </div>
+    <div class="form-group">
+      <label for="footer-note">Footer</label>
+      <input type="text" id="footer-note" maxlength="200">
+    </div>
+
+    <div id="status" class="message info" role="status" aria-live="polite">Loading settings…</div>
+    <div class="footer-buttons">
+      <button type="button" class="btn btn-secondary" onclick="closeDialog()">Cancel</button>
+      <button type="submit" id="save-button" class="btn" disabled>Save</button>
+    </div>
+  </form>
+
+  <script>
+    var FIELDS = {
+      businessName: 'business-name',
+      businessAddress: 'business-address',
+      businessEmail: 'business-email',
+      businessPhone: 'business-phone',
+      taxId: 'tax-id',
+      invoicePrefix: 'invoice-prefix',
+      defaultDueDays: 'default-due-days',
+      paymentInstructions: 'payment-instructions',
+      footerNote: 'footer-note'
+    };
+
+    function showStatus(kind, text) {
+      var status = document.getElementById('status');
+      status.className = 'message ' + kind;
+      status.textContent = text;
+    }
+
+    function errorText(error) {
+      return error && error.message ? error.message : String(error);
+    }
+
+    function fillForm(settings) {
+      Object.keys(FIELDS).forEach(function (key) {
+        document.getElementById(FIELDS[key]).value = settings[key];
+      });
+      document.getElementById('save-button').disabled = false;
+      document.getElementById('status').className = 'hidden';
+    }
+
+    function saveSettingsForm(event) {
+      event.preventDefault();
+      var settings = {};
+      Object.keys(FIELDS).forEach(function (key) {
+        settings[key] = document.getElementById(FIELDS[key]).value;
+      });
+      var button = document.getElementById('save-button');
+      button.disabled = true;
+      showStatus('info', 'Saving…');
+      google.script.run
+        .withSuccessHandler(function (result) {
+          button.disabled = false;
+          if (!result.success) {
+            showStatus('error', result.error);
+            return;
+          }
+          showStatus('success', result.message);
+          setTimeout(closeDialog, 1000);
+        })
+        .withFailureHandler(function (error) {
+          button.disabled = false;
+          showStatus('error', errorText(error));
+        })
+        .saveInvoiceSettings(settings);
+    }
+
+    function closeDialog() {
+      google.script.host.close();
+    }
+
+    google.script.run
+      .withSuccessHandler(fillForm)
+      .withFailureHandler(function (error) {
+        showStatus('error', 'Could not load the settings: ' + errorText(error));
+      })
+      .getInvoiceSettings();
+  </script>
+</body>
+</html>
