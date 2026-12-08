@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 16px;
+            background-color: #f8f9fa;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .header h2 {
+            color: #28a745;
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .section {
+            background: white;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .section-title {
+            font-weight: bold;
+            color: #28a745;
+            margin-bottom: 12px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+        }
+
+        .section-title .icon {
+            margin-right: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 4px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .form-group select, .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+
+        .btn {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 4px 2px;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: #218838;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-small {
+            width: auto;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .invoice-item {
+            padding: 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            background: #fafafa;
+        }
+
+        .item-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .item-row input {
+            padding: 4px;
+            font-size: 12px;
+        }
+
+        .total-display {
+            background: #e9ecef;
+            padding: 12px;
+            border-radius: 4px;
+            text-align: right;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .success {
+            color: #28a745;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        .error {
+            color: #dc3545;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>💰 InvoiceFlow</h2>
+        <p style="margin: 8px 0 0 0; font-size: 13px; color: #666;">
+            Professional invoicing made simple
+        </p>
+    </div>
+
+    <!-- Invoice Creation Form -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">📄</span>
+            Create New Invoice
+        </div>
+
+        <div class="form-group">
+            <label>Client:</label>
+            <select id="clientSelect">
+                <option value="">Loading clients...</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Invoice Date:</label>
+            <input type="date" id="invoiceDate">
+        </div>
+
+        <div class="form-group">
+            <label>Due Date:</label>
+            <input type="date" id="dueDate">
+        </div>
+
+        <div class="form-group">
+            <label>Items:</label>
+            <div id="itemsContainer">
+                <!-- Items will be added here -->
+            </div>
+            <button class="btn btn-small" onclick="addItem()">Add Item</button>
+        </div>
+
+        <div class="total-display" id="totalDisplay">
+            <div>Subtotal: $0.00</div>
+            <div>Tax: $0.00</div>
+            <div><strong>Total: $0.00</strong></div>
+        </div>
+
+        <div class="form-group">
+            <label>Notes:</label>
+            <textarea id="invoiceNotes" rows="3" placeholder="Additional notes..."></textarea>
+        </div>
+
+        <button class="btn" onclick="createInvoice()">Create Invoice</button>
+        <div id="createResult"></div>
+    </div>
+
+    <!-- Recent Invoices -->
+    <div class="section">
+        <div class="section-title">
+            <span class="icon">📋</span>
+            Recent Invoices
+            <button class="btn btn-small" onclick="loadInvoices()" style="margin-left: auto;">Refresh</button>
+        </div>
+
+        <div id="invoicesContainer" class="loading">
+            Loading invoices...
+        </div>
+    </div>
+
+    <script>
+        let clients = [];
+        let items = [];
+        let invoiceItems = [];
+
+        // Initialize the sidebar
+        document.addEventListener('DOMContentLoaded', function() {
+            loadClients();
+            loadItems();
+            loadInvoices();
+            setDefaultDates();
+        });
+
+        function setDefaultDates() {
+            const today = new Date();
+            const dueDate = new Date(today);
+            dueDate.setDate(today.getDate() + 30);
+
+            document.getElementById('invoiceDate').value = today.toISOString().split('T')[0];
+            document.getElementById('dueDate').value = dueDate.toISOString().split('T')[0];
+        }
+
+        function loadClients() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        clients = result.clients;
+                        populateClientSelect();
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .getClients();
+        }
+
+        function populateClientSelect() {
+            const select = document.getElementById('clientSelect');
+            select.innerHTML = '<option value="">Select a client...</option>';
+
+            clients.forEach(client => {
+                const option = new Option(client['Company Name'], client['Client ID']);
+                select.add(option);
+            });
+        }
+
+        function loadItems() {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        items = result.items;
+                    } else {
+                        console.error('Failed to load items:', result.error);
+                    }
+                })
+                .withFailureHandler(console.error)
+                .getItems();
+        }
+
+        function addItem() {
+            const container = document.getElementById('itemsContainer');
+            const itemIndex = invoiceItems.length;
+
+            const itemDiv = document.createElement('div');
+            itemDiv.className = 'invoice-item';
+            itemDiv.innerHTML = `
+                <div class="item-row">
+                    <select onchange="updateItemDetails(${itemIndex})">
+                        <option value="">Select item...</option>
+                        ${items.map(item => `<option value="${item['Item ID']}">${item['Item Name']}</option>`).join('')}
+                    </select>
+                    <input type="number" placeholder="Qty" min="1" value="1" onchange="calculateTotals()">
+                    <input type="number" placeholder="Unit Price" step="0.01" onchange="calculateTotals()">
+                    <input type="number" placeholder="Tax %" step="0.01" value="0" onchange="calculateTotals()">
+                </div>
+                <button class="btn btn-small" onclick="removeItem(${itemIndex})">Remove</button>
+            `;
+
+            container.appendChild(itemDiv);
+            invoiceItems.push({ itemId: '', quantity: 1, unitPrice: 0, taxRate: 0 });
+        }
+
+        function updateItemDetails(index) {
+            const itemSelect = document.querySelectorAll('#itemsContainer .invoice-item select')[index];
+            const priceInput = document.querySelectorAll('#itemsContainer .invoice-item input[placeholder="Unit Price"]')[index];
+
+            const selectedItem = items.find(item => item['Item ID'] === itemSelect.value);
+            if (selectedItem) {
+                priceInput.value = selectedItem['Unit Price'];
+                invoiceItems[index].itemId = selectedItem['Item ID'];
+                invoiceItems[index].unitPrice = selectedItem['Unit Price'];
+                calculateTotals();
+            }
+        }
+
+        function removeItem(index) {
+            const container = document.getElementById('itemsContainer');
+            container.children[index].remove();
+            invoiceItems.splice(index, 1);
+            calculateTotals();
+        }
+
+        function calculateTotals() {
+            const itemDivs = document.querySelectorAll('#itemsContainer .invoice-item');
+            let subtotal = 0;
+            let totalTax = 0;
+
+            itemDivs.forEach((div, index) => {
+                const inputs = div.querySelectorAll('input');
+                const quantity = parseFloat(inputs[0].value) || 0;
+                const unitPrice = parseFloat(inputs[1].value) || 0;
+                const taxRate = parseFloat(inputs[2].value) || 0;
+
+                const lineTotal = quantity * unitPrice;
+                const lineTax = lineTotal * (taxRate / 100);
+
+                subtotal += lineTotal;
+                totalTax += lineTax;
+
+                // Update invoice items array
+                if (invoiceItems[index]) {
+                    invoiceItems[index].quantity = quantity;
+                    invoiceItems[index].unitPrice = unitPrice;
+                    invoiceItems[index].taxRate = taxRate;
+                }
+            });
+
+            const total = subtotal + totalTax;
+
+            document.getElementById('totalDisplay').innerHTML = `
+                <div>Subtotal: $${subtotal.toFixed(2)}</div>
+                <div>Tax: $${totalTax.toFixed(2)}</div>
+                <div><strong>Total: $${total.toFixed(2)}</strong></div>
+            `;
+        }
+
+        function createInvoice() {
+            const clientId = document.getElementById('clientSelect').value;
+            const invoiceDate = document.getElementById('invoiceDate').value;
+            const dueDate = document.getElementById('dueDate').value;
+            const notes = document.getElementById('invoiceNotes').value;
+
+            if (!clientId) {
+                showError('Please select a client');
+                return;
+            }
+
+            if (invoiceItems.length === 0) {
+                showError('Please add at least one item');
+                return;
+            }
+
+            const invoiceData = {
+                clientId,
+                items: invoiceItems.filter(item => item.itemId && item.quantity > 0),
+                invoiceDate,
+                dueDate,
+                notes
+            };
+
+            document.getElementById('createResult').innerHTML = '<div class="loading">Creating invoice...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('createResult', result.message);
+                        clearForm();
+                        loadInvoices();
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .createInvoice(invoiceData);
+        }
+
+        function clearForm() {
+            document.getElementById('clientSelect').value = '';
+            document.getElementById('invoiceNotes').value = '';
+            document.getElementById('itemsContainer').innerHTML = '';
+            invoiceItems = [];
+            calculateTotals();
+            setDefaultDates();
+        }
+
+        function loadInvoices() {
+            document.getElementById('invoicesContainer').innerHTML = '<div class="loading">Loading invoices...</div>';
+
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        displayInvoices(result.invoices);
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .getInvoices();
+        }
+
+        function displayInvoices(invoices) {
+            const container = document.getElementById('invoicesContainer');
+
+            if (invoices.length === 0) {
+                container.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No invoices yet</div>';
+                return;
+            }
+
+            let html = '';
+            invoices.slice(0, 10).forEach(invoice => {
+                const statusColor = invoice.Status === 'Paid' ? '#28a745' :
+                                  invoice.Status === 'Sent' ? '#ffc107' : '#6c757d';
+
+                html += `
+                    <div class="invoice-item">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <strong>${invoice['Invoice ID']}</strong><br>
+                                <small>Client: ${invoice['Client ID']}</small>
+                            </div>
+                            <div style="text-align: right;">
+                                <div style="color: ${statusColor}; font-weight: bold;">${invoice.Status}</div>
+                                <div>$${parseFloat(invoice['Total Amount']).toFixed(2)}</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 8px;">
+                            <button class="btn btn-small" onclick="generatePDF('${invoice['Invoice ID']}')">PDF</button>
+                            <button class="btn btn-small" onclick="emailInvoice('${invoice['Invoice ID']}')">Email</button>
+                            ${invoice.Status !== 'Paid' ?
+                              `<button class="btn btn-small" onclick="markPaid('${invoice['Invoice ID']}')">Mark Paid</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function generatePDF(invoiceId) {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('invoicesContainer', result.message);
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .generateInvoicePDF(invoiceId);
+        }
+
+        function emailInvoice(invoiceId) {
+            const email = prompt('Enter client email address:');
+            if (email) {
+                google.script.run
+                    .withSuccessHandler(function(result) {
+                        if (result.success) {
+                            showSuccess('invoicesContainer', result.message);
+                            loadInvoices();
+                        } else {
+                            showError(result.error);
+                        }
+                    })
+                    .withFailureHandler(showError)
+                    .emailInvoice(invoiceId, email, '');
+            }
+        }
+
+        function markPaid(invoiceId) {
+            google.script.run
+                .withSuccessHandler(function(result) {
+                    if (result.success) {
+                        showSuccess('invoicesContainer', `Invoice ${invoiceId} marked as paid`);
+                        loadInvoices();
+                    } else {
+                        showError(result.error);
+                    }
+                })
+                .withFailureHandler(showError)
+                .updateInvoiceStatus(invoiceId, 'Paid');
+        }
+
+        function showSuccess(elementId, message) {
+            const element = document.getElementById(elementId);
+            const successDiv = document.createElement('div');
+            successDiv.className = 'success';
+            successDiv.textContent = message;
+            element.appendChild(successDiv);
+            setTimeout(() => successDiv.remove(), 3000);
+        }
+
+        function showError(error) {
+            const message = error.message || error.toString();
+            console.error('Error:', error);
+            alert('Error: ' + message);
+        }
+
+        // Initialize with one item
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(addItem, 1000);
+        });
+    </script>
+</body>
+</html>
